@@ -3,10 +3,12 @@
 import argparse
 import hashlib
 import json
+import subprocess
 from collections import defaultdict
 from collections.abc import Callable
 from datetime import date, timedelta
 from io import BytesIO
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, cast
 
@@ -25,6 +27,9 @@ HUIJIN = {
     "central_huijin_asset_management",
     "central_huijin_managed_plan",
 }
+FLOW = "curated/fund/etf_flow_daily"
+BROAD = ("510050.SH", "510300.SH", "159919.SZ", "510500.SH", "512100.SH", "159915.SZ", "588080.SH")
+WATCH = (*BROAD, "510230.SH")
 BENCH = "000300.SH"
 MARKETS = ["SH", "SZ", "BJ"]
 QUOTES = {
@@ -325,13 +330,82 @@ def quotes(snapshot: Snapshot, indices: list[Row]) -> list[Row]:
     return rows
 
 
+def flow_member(row: Row, previous: date) -> Row:
+    comparable = (
+        row["flow_schema_version"] == 2
+        and row["share_observation_contiguous"]
+        and row["previous_share_date"] == previous
+        and row["corporate_action_ambiguous"] is False
+    )
+    amount = row["estimated_net_subscription_amount"]
+    return {
+        "shares": row["share_units"],
+        "change": row["adjusted_share_change_units"] if comparable else None,
+        "pct": row["adjusted_share_change_pct"] if comparable else None,
+        "amount": amount if comparable and row["estimate_status"] == "estimated" else None,
+    }
+
+
+def prior_pool_value(rows: list[Row], expected: int) -> float | None:
+    if len(rows) != expected or any(
+        not (r["share_units"] or 0) > 0 or not (r["reference_close"] or 0) > 0 for r in rows
+    ):
+        return None
+    return float(sum(r["share_units"] * r["reference_close"] for r in rows))
+
+
+def etf_days(snapshot: Snapshot, calendar: list[date], indices: list[Row]) -> list[Row]:
+    columns = [
+        "symbol",
+        "trade_date",
+        "previous_share_date",
+        "share_units",
+        "adjusted_share_change_units",
+        "adjusted_share_change_pct",
+        "estimated_net_subscription_amount",
+        "estimate_status",
+        "share_observation_contiguous",
+        "corporate_action_ambiguous",
+        "flow_schema_version",
+        "reference_close",
+    ]
+    rows = snapshot.read(FLOW, columns, "trade_date", snapshot.first)
+    indexed = {(r["trade_date"], r["symbol"]): r for r in rows if r["symbol"] in WATCH}
+    if len(indexed) != sum(r["symbol"] in WATCH for r in rows):
+        raise ValueError("固定池存在同日重复份额记录")
+    shanghai = by_day([r for r in indices if r["symbol"] == "000001.SH"], "trade_date")
+    days = calendar[-21:]
+    series = []
+    for prev, day in pairwise(days):
+        funds = {
+            code: flow_member(indexed[day, code], prev) for code in WATCH if (day, code) in indexed
+        }
+        valid = [m["amount"] for m in funds.values() if m["amount"] is not None]
+        net = sum(valid) if len(valid) == len(WATCH) else None
+        previous_rows = [indexed[prev, code] for code in WATCH if (prev, code) in indexed]
+        previous_value = prior_pool_value(previous_rows, len(WATCH))
+        series.append(
+            {
+                "day": str(day),
+                "previous": str(prev),
+                "index": shanghai.get(day, {}).get("close"),
+                "valid": len(valid),
+                "net": net,
+                "previousValue": previous_value,
+                "pct": 100 * net / previous_value if net is not None and previous_value else None,
+                "members": funds,
+            }
+        )
+    return series
+
+
 def build(snapshot: Snapshot) -> Row:
     cal = snapshot.read(
         CALENDAR, ["trade_date", "is_open", "exchange"], "trade_date", snapshot.first
     )
     days = sorted({r["trade_date"] for r in cal if r["is_open"] and r["exchange"] == "CN"})
     indices = snapshot.read(INDEX, ["trade_date", "symbol", "close"], "trade_date", snapshot.first)
-    identities = sorted({CALENDAR, HOLDINGS, EQUITY, SECTORS, BARS, *QUOTES})
+    identities = sorted({CALENDAR, HOLDINGS, EQUITY, SECTORS, BARS, FLOW, *QUOTES})
     return {
         "edition": snapshot.edition["sequence"],
         "digest": snapshot.digest,
@@ -340,6 +414,8 @@ def build(snapshot: Snapshot) -> Row:
         "volume": turnover(snapshot, days),
         "industry": sector_returns(snapshot, days, indices),
         "funds": disclosures(snapshot),
+        "flow": etf_days(snapshot, days, indices),
+        "broad": BROAD,
         "equity": equity_comparison(snapshot),
         "quotes": quotes(snapshot, indices),
     }
@@ -353,16 +429,12 @@ def main() -> None:
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     data = build(Snapshot(args.edition, args.sha256, args.as_of))
-    page = (SOURCE / "page.html").read_text(encoding="utf-8")
-    parts = {
-        "/*STYLE*/": (SOURCE / "page.css").read_text(encoding="utf-8"),
-        "/*DATA*/": json.dumps(data, ensure_ascii=False, allow_nan=False).replace("<", r"\u003c"),
-        "/*APP*/": (SOURCE / "page.js").read_text(encoding="utf-8"),
-    }
-    for marker, content in parts.items():
-        page = page.replace(marker, content)
-    args.output.parent.mkdir(exist_ok=True, parents=True)
-    args.output.write_text(page, encoding="utf-8")
+    subprocess.run(
+        ["node", str(SOURCE / "bundle.mjs"), str(args.output.resolve())],
+        input=json.dumps(data, ensure_ascii=False, allow_nan=False),
+        encoding="utf-8",
+        check=True,
+    )
 
 
 if __name__ == "__main__":

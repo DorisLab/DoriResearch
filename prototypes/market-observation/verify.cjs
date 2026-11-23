@@ -1,100 +1,266 @@
-/* Exercise the standalone preview without connecting to market services or an Agent. */
-const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
-const path = require('node:path');
-const { pathToFileURL } = require('node:url');
-const { createRequire } = require('node:module');
-const { chromium } = createRequire(path.join(__dirname, '../../frontend/package.json'))(
-  'playwright',
-);
+/* Exercise the packaged content in Edge, offline and inside an appearance host. */
+const assert = require("node:assert/strict");
+const fs = require("node:fs/promises");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { createRequire } = require("node:module");
+const { chromium } = createRequire(
+  path.join(__dirname, "../../frontend/package.json"),
+)("playwright");
+const pinned =
+  "7068c01fcb7a24c8c9bc309f415758457f00bed0bf4995d0b221473d35e14d5d";
+const button = (page, name) => page.getByRole("button", { name, exact: true });
 
+async function checkPool(page, snapshot, evidence) {
+  const last = snapshot.flow.at(-1);
+  const hero = page.locator(".mo-etf");
+  const direction =
+    last.net == null
+      ? "当日数据待齐"
+      : last.net > 0
+        ? "整体净申购"
+        : last.net < 0
+          ? "整体净赎回"
+          : "整体净申赎持平";
+  assert.equal(await hero.locator(".mo-direction").innerText(), direction);
+  if (snapshot.digest === pinned && snapshot.cutoff === "2026-11-20") {
+    assert.equal(await hero.locator(".mo-number").textContent(), "863.49亿元");
+    assert.match(await hero.locator(".mo-change").innerText(), /14\.02%/);
+    assert.equal(last.valid, 8);
+    assert.equal(snapshot.funds["510230.SH"].at(-1).holders.length, 1);
+    assert.equal(snapshot.funds["510500.SH"].at(-1).holders.length, 3);
+    assert.equal(snapshot.equity.pairs, 53);
+    assert.equal(snapshot.industry.rows.length, 31);
+    assert.equal(snapshot.quotes.length, 8);
+  }
+  assert.equal(
+    await page.locator("header, nav, details, [role=combobox]").count(),
+    0,
+  );
+  const initial = await hero.boundingBox();
+  const trigger = button(page, "份额明细");
+  await trigger.click();
+  const dialog = page.getByRole("dialog");
+  assert.equal(await dialog.locator("tbody tr").count(), 8);
+  const day = snapshot.flow.at(-2).day;
+  await dialog.getByRole("combobox", { name: "观察交易日" }).click();
+  await page.getByRole("option", { name: day, exact: true }).click();
+  const subtotal = await dialog.innerText();
+  assert.match(subtotal, /7 只宽基/);
+  await button(dialog, "金融 ETF").click();
+  assert.equal(
+    await dialog
+      .getByRole("combobox", { name: "观察基金" })
+      .innerText()
+      .then((t) => t.includes("金融 ETF")),
+    true,
+  );
+  assert.equal(await dialog.locator("tbody tr").count(), snapshot.flow.length);
+  await button(dialog, "返回份额明细").click();
+  assert.equal(
+    await dialog.getByRole("combobox", { name: "观察交易日" }).innerText(),
+    day,
+  );
+  await page.screenshot({ path: path.join(evidence, "daily-detail.png") });
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  await page.waitForFunction(
+    () => document.activeElement?.textContent === "份额明细",
+    null,
+    { timeout: 2000 },
+  );
+  assert.deepEqual(await hero.boundingBox(), initial);
+  assert.equal(await hero.locator(".mo-direction").innerText(), direction);
+  await button(page, "持仓披露").click();
+  await button(dialog, "A 股股东").click();
+  if (snapshot.equity.pairs)
+    assert(
+      (await dialog.innerText()).includes(snapshot.equity.stocks + " 只股票"),
+    );
+  await button(dialog, "关闭").click();
+}
+async function checkMarkets(page, s) {
+  const dialog = page.getByRole("dialog");
+  assert.equal(await page.locator(".mo-volbars i").count(), s.volume.length);
+  const amount = s.volume.at(-1).amount.reduce((a, b) => a + b, 0);
+  assert.equal(
+    await page.locator(".mo-value").textContent(),
+    amount.toLocaleString("zh-CN", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }) + "亿元",
+  );
+  await button(page, "三市成交明细").click();
+  await button(dialog, "成交量").click();
+  assert.equal(await dialog.locator("tbody tr").count(), s.volume.length);
+  await button(dialog, "关闭").click();
+  assert.match(await page.locator(".mo-value").textContent(), /万手/);
+  await button(page, "全部行业明细").click();
+  await button(dialog, "5 日").click();
+  assert.equal(
+    await dialog.locator("tbody tr").count(),
+    s.industry.rows.length,
+  );
+  await button(dialog, "引用领涨行业提问 ↗").click();
+  assert.match(await page.locator(".mo-ref").innerText(), /5 日/);
+  await button(page, "移除引用").click();
+  await button(page, "全部行情").click();
+  assert.equal(await dialog.locator("tbody tr").count(), s.quotes.length);
+  await button(dialog, "关闭").click();
+}
+async function checkDraft(page, s) {
+  await button(page, "追问这次变化").click();
+  const input = page.getByRole("textbox", { name: "研究问题" });
+  const text = (await input.inputValue()) + " 请比较上一交易日。";
+  await input.fill(text);
+  await button(page, "保存研究草稿").click();
+  const draft = await page.evaluate(() =>
+    JSON.parse(
+      localStorage.getItem("dorislab.market-observation.prototype.draft.v1"),
+    ),
+  );
+  assert.equal(draft.question, text);
+  assert.equal(draft.reference.sha256, s.digest);
+  assert.deepEqual(draft.reference.detail.当日, s.flow.at(-1));
+  await page.reload();
+  await button(page, "查看研究草稿").click();
+  const dialog = page.getByRole("dialog");
+  assert((await dialog.innerText()).includes(text));
+  await button(dialog, "继续编辑").click();
+  assert.equal(await input.inputValue(), text);
+}
+async function checkHost(browser, html) {
+  const page = await browser.newPage({ colorScheme: "light" });
+  const url = "http://preview.test";
+  await page.route(url + "/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<iframe title="内容"></iframe>',
+    }),
+  );
+  await page.goto(url);
+  const embedded = html.replace(
+    "<head>",
+    '<head><script type="application/json" data-channel="preview" data-parent="' +
+      url +
+      '"></script>',
+  );
+  await page.evaluate((body) => {
+    document.querySelector("iframe").srcdoc = body;
+  }, embedded);
+  const frame = page.frameLocator("iframe");
+  await frame.getByRole("heading", { name: "国家队观察" }).waitFor();
+  await page.evaluate(() =>
+    document.querySelector("iframe").contentWindow.postMessage(
+      {
+        protocol: "dorislab.research.v1",
+        channel: "preview",
+        type: "appearance",
+        payload: {
+          appearance: {
+            theme: "dark",
+            reducedMotion: true,
+            variables: { "--canvas": "#161719" },
+          },
+        },
+      },
+      location.origin,
+    ),
+  );
+  await frame.locator("html[data-theme=dark][data-motion=reduce]").waitFor();
+  assert.equal(
+    await frame
+      .locator(".mo-etf")
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgb(22, 23, 25)",
+  );
+  await page.close();
+}
+async function checkStates(browser, html) {
+  const page = await browser.newPage();
+  for (const [net, pct, valid, label] of [
+    [-1e8, -1, 8, "整体净赎回"],
+    [0, 0, 8, "整体净申赎持平"],
+    [null, null, 7, "当日数据待齐"],
+  ]) {
+    const changed = html.replace(
+      /(<script id="snapshot" type="application\/json">)([\s\S]*?)(<\/script>)/,
+      (_, open, json, close) => {
+        const data = JSON.parse(json);
+        Object.assign(data.flow.at(-1), { net, pct, valid });
+        return open + JSON.stringify(data) + close;
+      },
+    );
+    await page.goto("about:blank");
+    await page.setContent(changed);
+    await page.locator(".mo-direction").waitFor();
+    assert.equal(await page.locator(".mo-direction").innerText(), label);
+    if (net === null)
+      assert.match(await page.locator(".mo-change").innerText(), /7 \/ 8/);
+  }
+  await page.close();
+}
 async function main() {
-  const [filename, evidence] = process.argv.slice(2);
-  if (!filename || !evidence) throw new Error('Usage: node verify.cjs <index.html> <evidence-dir>');
+  const [file, evidence] = process.argv.slice(2);
+  if (!file || !evidence)
+    throw new Error("Usage: node verify.cjs <index.html> <evidence-dir>");
   await fs.mkdir(evidence, { recursive: true });
-  const browser = await chromium.launch({ channel: 'msedge' });
+  const browser = await chromium.launch({ channel: "msedge" });
   try {
-    const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, locale: 'zh-CN' });
+    const page = await browser.newPage({
+      viewport: { width: 1180, height: 850 },
+      colorScheme: "light",
+      locale: "zh-CN",
+    });
+    page.setDefaultTimeout(6000);
     const errors = [],
       network = [];
-    page.on('pageerror', (err) => errors.push(err.message));
-    page.on('request', (req) => {
-      if (/^https?:/.test(req.url())) network.push(req.url());
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("request", (r) => {
+      if (/^https?:/.test(r.url())) network.push(r.url());
     });
-    await page.goto(pathToFileURL(path.resolve(filename)).href);
-    await page.getByRole('heading', { name: '市场观察', exact: true }).waitFor();
-    const data = await page.locator('#snapshot').evaluate((el) => JSON.parse(el.textContent));
-    const defaultFund = await page.locator('#fund').inputValue();
-    if (
-      data.digest === '7068c01fcb7a24c8c9bc309f415758457f00bed0bf4995d0b221473d35e14d5d' &&
-      data.cutoff === '2026-11-20'
-    ) {
-      assert.equal(await page.locator('#fund option').count(), 8);
-      assert.equal(data.funds['510230.SH'].at(-1).holders.length, 1);
-      assert.equal(data.funds['510500.SH'].at(-1).holders.length, 3);
-      assert.equal(data.equity.pairs, 53);
-      assert.equal(data.industry.rows.length, 31);
-      assert.equal(data.quotes.length, 8);
-    }
-    const fund = data.funds[defaultFund].at(-1);
-    assert((await page.locator('#lead').innerText()).includes(fund.ratio.toFixed(2) + '%'));
-    assert.equal(
-      await page.locator('#vol-num').innerText(),
-      data.volume
-        .at(-1)
-        .amount.reduce((a, b) => a + b)
-        .toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '亿元',
+    await page.goto(pathToFileURL(path.resolve(file)).href);
+    await page.getByRole("heading", { name: "国家队观察" }).waitFor();
+    const s = await page
+      .locator("#snapshot")
+      .evaluate((el) => JSON.parse(el.textContent));
+    const hero = page.locator(".mo-etf");
+    await page.screenshot({ path: path.join(evidence, "light.png") });
+    const light = await hero.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
     );
-    assert.equal(await page.locator('.vol-bar').count(), 21);
-    await page.screenshot({ path: path.join(evidence, 'market-observation-desktop.png') });
-    await page.locator('#ask-fund').click();
-    const question = await page.locator('#question').inputValue();
-    const altFund = Object.keys(data.funds).find((k) => k !== defaultFund);
-    await page.locator('#fund').selectOption(altFund);
-    assert((await page.locator('#context').innerText()).includes(fund.period));
-    await page.locator('.disclose summary').click();
-    assert(
-      (await page.locator('#fund-details').innerText()).includes(data.funds[altFund].at(-1).ann),
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.locator("html[data-theme=dark]").waitFor();
+    const dark = await hero.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
     );
-    await page.locator('#question').fill(question + ' 请比较这三期报告。');
-    await page.getByRole('button', { name: '存为研究草稿' }).click();
-    assert((await page.locator('dialog').innerText()).includes('请比较这三期报告。'));
-    assert((await page.locator('dialog pre').textContent()).includes(defaultFund));
-    await page.keyboard.press('Escape');
-    await page.reload();
-    await page.locator('#open-draft').click();
-    assert((await page.locator('dialog').innerText()).includes('请比较这三期报告。'));
-    await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: '成交量', exact: true }).click();
-    assert((await page.locator('#vol-num').innerText()).includes('万手'));
-    await page.getByRole('button', { name: '5 日', exact: true }).click();
-    await page.locator('#all-sectors').click();
-    assert.equal(await page.locator('.rank-row').count(), data.industry.rows.length);
-    await page.locator('#ask-sector').click();
-    assert((await page.locator('#context').innerText()).includes('5 个交易日'));
-    await page.getByRole('button', { name: '移除数据引用' }).click();
-    assert.equal(await page.locator('#context').isVisible(), false);
-    if (data.equity.pairs) {
-      await page.locator('#equity-details').click();
-      assert((await page.locator('dialog').innerText()).includes(data.equity.stocks + ' 只股票'));
-      await page.getByRole('button', { name: /哪些股票在两期报告/ }).click();
-      assert((await page.locator('#context').innerText()).includes('A 股国家队持股披露'));
-    }
-    await page.locator('#sources').click();
-    assert((await page.locator('dialog').innerText()).includes(data.digest));
-    await page.keyboard.press('Escape');
-    assert.equal(await page.locator('.quote').count(), data.quotes.length);
+    assert.notEqual(light, dark);
+    await page.screenshot({ path: path.join(evidence, "dark.png") });
+    await checkPool(page, s, evidence);
+    await checkMarkets(page, s);
+    await checkDraft(page, s);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
-    await page.evaluate(() => window.scrollTo(0, 0));
-    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-    await page.screenshot({ path: path.join(evidence, 'market-observation-mobile.png') });
-    await page.locator('#ask-fund').click();
-    assert.equal(await page.locator('#question').inputValue(), question);
+    await page.locator(".mo-number").waitFor();
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+    await page.screenshot({ path: path.join(evidence, "narrow.png") });
+    await button(page, "份额明细").click();
+    assert(
+      await page
+        .getByRole("dialog")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
     assert.deepEqual(errors, []);
     assert.deepEqual(network, []);
+    const html = await fs.readFile(file, "utf8");
+    await checkHost(browser, html);
+    await checkStates(browser, html);
     console.log(
-      'Desktop + mobile preview passed: pinned data, controls, frozen references, offline draft, no network requests.',
+      "Verified offline aggregate, investor disclosures, modal drill-downs, draft, embedded theme and narrow layout.",
     );
   } finally {
     await browser.close();

@@ -87,7 +87,7 @@ export function ContentBlock(source: Source) {
   return <ContentChart {...source} spec={value} />;
 }
 
-function DataTable({ path, reference, host }: Source & { path: string }) {
+function DataTable({ path, reference, host, title }: Source & { path: string }) {
   const state = useTable(path, reference, host);
   const { query, setQuery, setPage, sort, setSort, descending, setDescending, data, error } = state;
   return (
@@ -111,6 +111,16 @@ function DataTable({ path, reference, host }: Source & { path: string }) {
           <>
             <TableGrid
               data={data}
+              onRow={(row) =>
+                host.reference({
+                  schemaVersion: 1,
+                  kind: 'text',
+                  source: { ...reference, title: title || '研究表格' },
+                  locator: 'table:' + path,
+                  quote: JSON.stringify(row),
+                  createdAt: new Date().toISOString(),
+                })
+              }
               sort={sort}
               descending={descending}
               onSort={(column) => {
@@ -176,11 +186,13 @@ function TableGrid({
   sort,
   descending,
   onSort,
+  onRow,
 }: {
   data: TableData;
   sort: string;
   descending: boolean;
   onSort: (column: string) => void;
+  onRow: (row: Record<string, unknown>) => void;
 }) {
   return (
     <div className="table-scroll" tabIndex={0}>
@@ -202,7 +214,17 @@ function TableGrid({
         </thead>
         <tbody>
           {data.rows.map((row, index) => (
-            <tr key={index}>
+            <tr
+              key={index}
+              tabIndex={0}
+              title="引用此行"
+              onClick={() => {
+                if (!window.getSelection()?.toString()) onRow(row);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') onRow(row);
+              }}
+            >
               {data.columns.map((column) => (
                 <td key={column}>
                   {typeof row[column] === 'number'

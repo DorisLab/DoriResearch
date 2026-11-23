@@ -109,7 +109,7 @@ function useResearchDraft(s: Snapshot) {
     [open, show] = useState(false),
     [persisted, markPersisted] = useState(true);
   function ask(q: string, source: Ref) {
-    write(q);
+    if (q) write(q);
     attach(source);
     requestAnimationFrame(() => input.current?.focus());
   }

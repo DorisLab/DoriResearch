@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts';
-import { ChatCircleDots } from '@phosphor-icons/react';
 import { connectChartView, type ChartView } from './chartView';
 import { chartHeading } from './contentChartOption';
 import { chartReflow, loadChartContent } from './contentChartLifecycle';
+import { connectChartSelection } from './chartSelection';
 import { chartReference } from './chartReference';
 import type { Source } from './ContentBlock';
 
@@ -18,6 +18,7 @@ function useContentChart({ spec: value, host, reference, ...source }: Source & {
     let current = true;
     setError('');
     const chart = echarts.init(target, undefined, { renderer: 'svg' });
+    let disconnect: (() => void) | undefined;
     let prepared: echarts.EChartsOption | undefined;
     const reflow = chartReflow(chart, target);
     const appearance = () => {
@@ -42,23 +43,40 @@ function useContentChart({ spec: value, host, reference, ...source }: Source & {
         `${reference.id}:${reference.version}:${source.value}`,
         Math.max(1, content.rows.length),
       );
+      const heading = chartHeading(content.option);
+      disconnect = connectChartSelection(
+        chart,
+        content.rows.length,
+        () => view.current.index,
+        (index) => {
+          view.current.index = index;
+          host.reference(
+            chartReference(
+              { ...reference, title: heading?.text || source.title || '研究图表' },
+              source.value,
+              rows.current,
+              view.current,
+            ),
+          );
+        },
+      );
     })().catch((reason: unknown) => {
       if (current) setError(String(reason));
     });
     window.addEventListener('research-appearance', appearance);
     return () => {
       current = false;
+      disconnect?.();
       observer.disconnect();
       chart.dispose();
       window.removeEventListener('research-appearance', appearance);
     };
-  }, [value, host, reference, source.value]);
-  return { element, rows, view, error };
+  }, [value, host, reference, source.value, source.title]);
+  return { element, error };
 }
 
 export function ContentChart(props: Source & { spec: unknown }) {
-  const { element, rows, view, error } = useContentChart(props);
-  const { host, reference, title, value } = props;
+  const { element, error } = useContentChart(props);
   const spec = (props.spec ?? {}) as { option?: echarts.EChartsOption };
   const heading = chartHeading(spec.option ?? (spec as echarts.EChartsOption));
   return (
@@ -71,27 +89,13 @@ export function ContentChart(props: Source & { spec: unknown }) {
             {heading.subtext && <p>{heading.subtext}</p>}
           </div>
         )}
-        <button
-          className="chart-reference quiet"
-          onClick={() =>
-            host.reference(
-              chartReference(
-                { ...reference, title: heading?.text || title || '研究图表' },
-                value,
-                rows.current,
-                view.current,
-              ),
-            )
-          }
-        >
-          <ChatCircleDots />
-          引用图表
-        </button>
       </div>
       <div
         ref={element}
         className="content-chart-canvas chart-canvas"
-        role="img"
+        tabIndex={0}
+        role="button"
+        title="左右方向键选择数据点，回车引用"
         aria-label={heading?.text || '交互研究图表'}
       />
     </div>

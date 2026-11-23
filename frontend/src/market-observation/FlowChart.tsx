@@ -3,6 +3,7 @@ import { init, use as registerCharts } from 'echarts/core';
 import { BarChart, LineChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
+import { connectChartSelection } from '../components/chartSelection';
 import { chartAppearance } from '../components/chartAppearance';
 import { fmt, md, signed, yi, type Day } from './data';
 registerCharts([BarChart, LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
@@ -106,9 +107,17 @@ export function FlowChart({
     const chart = init(el);
     const refresh = () => chart.setOption(flowOption(days, fund, el.clientWidth < 500), true);
     refresh();
-    chart.on('click', (p) => {
-      if (typeof p.dataIndex === 'number') selectDay(days[p.dataIndex].day);
+    let index = days.length - 1;
+    chart.on('updateAxisPointer', (event: unknown) => {
+      const value = (event as { axesInfo?: { value: number }[] }).axesInfo?.[0]?.value;
+      if (Number.isInteger(value)) index = value!;
     });
+    const disconnect = connectChartSelection(
+      chart,
+      days.length,
+      () => index,
+      (i) => selectDay(days[i].day),
+    );
     const resize = new ResizeObserver(() => {
       chart.resize();
       refresh();
@@ -122,13 +131,16 @@ export function FlowChart({
     return () => {
       resize.disconnect();
       theme.disconnect();
+      disconnect();
       chart.dispose();
     };
   }, [days, fund]);
   return (
     <div
       className="mo-flow-chart"
-      role="img"
+      role="button"
+      tabIndex={0}
+      title="左右方向键选择交易日，回车选取"
       aria-label={(fund === 'pool' ? '每日估算净申赎' : '每日基金份额变化') + '及同期上证指数'}
       ref={node}
     />

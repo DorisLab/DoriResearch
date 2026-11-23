@@ -105,6 +105,20 @@ function FundHistory({
     </>
   );
 }
+function dayReference(s: Snapshot, day: string) {
+  return reference(
+    s,
+    '国家队观察 · ' + day + ' · 8 只 ETF',
+    {
+      范围: Object.keys(names),
+      数据日: day,
+      单位: '份额为份、金额为元、占比为百分比',
+      当日: s.flow.find((row) => row.day === day),
+      口径: '8 只基金全体持有人的估算净申赎，按上一交易日样本规模计算占比',
+    },
+    [ids.flow, ids.calendar, ids.index],
+  );
+}
 export function EtfCard({ s, ask }: { s: Snapshot; ask: Ask }) {
   const latest = s.flow.at(-1)!;
   const [fund, choose] = useState(s.broad[0]),
@@ -118,23 +132,7 @@ export function EtfCard({ s, ask }: { s: Snapshot; ask: Ask }) {
     choose(code);
     show('单只 ETF 份额');
   };
-  function follow() {
-    ask(
-      '今天哪些 ETF 对整体净申赎贡献最大？',
-      reference(
-        s,
-        poolLabel + ' · ' + latest.day,
-        {
-          范围: Object.keys(names),
-          数据日: latest.day,
-          单位: '份额为份、金额为元、占比为百分比',
-          当日: latest,
-          口径: '8 只基金全体持有人的估算净申赎，按上一交易日样本规模计算占比',
-        },
-        [ids.flow, ids.calendar, ids.index],
-      ),
-    );
-  }
+  const follow = (day: string, question = '') => ask(question, dayReference(s, day));
   return (
     <section className="mo-card mo-etf">
       <div className="mo-heading">
@@ -145,7 +143,7 @@ export function EtfCard({ s, ask }: { s: Snapshot; ask: Ask }) {
         <PoolReadout latest={latest} />
         <div className="mo-plot">
           <Legend pool />
-          <FlowChart days={s.flow} fund="pool" onDay={openDay} />
+          <FlowChart days={s.flow} fund="pool" onDay={follow} />
         </div>
       </div>
       <div className="mo-card-foot">
@@ -157,7 +155,10 @@ export function EtfCard({ s, ask }: { s: Snapshot; ask: Ask }) {
             持仓披露
           </button>
         </div>
-        <button className="text-link" onClick={follow}>
+        <button
+          className="text-link"
+          onClick={() => follow(latest.day, '哪些 ETF 对当日整体净申赎贡献最大？')}
+        >
           追问这次变化 <ArrowUpRight />
         </button>
       </div>

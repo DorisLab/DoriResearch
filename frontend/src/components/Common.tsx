@@ -1,8 +1,8 @@
 import { ResearchIcon } from './ResearchIcon';
-import { ArrowUpRight, ChatCircleDots, DownloadSimple } from '@phosphor-icons/react';
+import { ArrowUpRight, DownloadSimple } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { hostDownload } from './download';
-import { objectReference, type ResearchHost, type Target } from '../types';
+import { type ResearchHost, type Target } from '../types';
 import { PublicationMore } from '../../ui/PublicationMore';
 
 export function OpenLink({
@@ -52,10 +52,6 @@ export function PageHeader({
       <div className="report-toolbar">
         <div className="report-metadata">{metadata}</div>
         <div className="report-actions">
-          <button className="primary" onClick={() => host.reference(objectReference(target))}>
-            <ChatCircleDots />
-            继续讨论
-          </button>
           {host.publicationActions && <PublicationMore {...host.publicationActions} />}
         </div>
       </div>

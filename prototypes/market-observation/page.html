@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>市场观察 · DorisLab</title>
+    <style>
+      /*STYLE*/
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#overview">跳至市场观察</a>
+    <aside class="rail">
+      <a href="#overview" class="brand" aria-label="DorisLab 首页"
+        ><em>D</em>oris<span>Lab</span></a
+      >
+      <nav aria-label="市场观察导航">
+        <a class="nav-main" href="#overview"><i aria-hidden="true">◉</i> 市场观察</a>
+        <a href="#holdings">国家队披露</a><a href="#turnover">三市成交</a
+        ><a href="#sectors">行业轮动</a><a href="#markets">市场概览</a>
+      </nav>
+      <button type="button" id="open-draft" class="rail-draft">
+        研究草稿 <span aria-hidden="true">↗</span>
+      </button>
+    </aside>
+    <main id="overview">
+      <header class="page-head">
+        <div>
+          <div class="date" id="issue-date"></div>
+          <h1>市场观察</h1>
+          <p id="daily-line"></p>
+        </div>
+        <button type="button" id="sources">数据来源 <span aria-hidden="true">↗</span></button>
+      </header>
+      <section id="holdings" class="feature">
+        <div class="feature-top">
+          <h2><span class="pin"></span>国家队公开披露</h2>
+          <label class="select-label"
+            >选择 ETF
+            <select id="fund" aria-label="选择 ETF"></select
+          ></label>
+        </div>
+        <div class="feature-body">
+          <div class="feature-story">
+            <p id="report-label" class="eyebrow"></p>
+            <h3 id="lead"></h3>
+            <p id="lead-detail"></p>
+            <button class="ask-feature" id="ask-fund" type="button"></button>
+          </div>
+          <div class="feature-figure">
+            <div class="chart-head">
+              <h4 id="fund-chart-title">具名持有人占比</h4>
+              <span>占基金总份额</span>
+            </div>
+            <div id="fund-chart"></div>
+          </div>
+        </div>
+        <div class="feature-foot">
+          <details class="disclose">
+            <summary>查看持有人、公告日与统计口径</summary>
+            <div id="fund-details"></div>
+          </details>
+          <button type="button" id="equity-details" hidden>查看 A 股股东披露 ↗</button>
+        </div>
+      </section>
+      <div class="pair">
+        <section id="turnover" class="card">
+          <header>
+            <h2>三市成交</h2>
+            <div class="seg" id="units" aria-label="切换成交指标"></div>
+          </header>
+          <p class="sub" id="vol-date"></p>
+          <div class="big" id="vol-num"></div>
+          <p class="compare" id="vol-compare"></p>
+          <div id="volume-chart" role="img"></div>
+          <div class="axis" id="vol-axis"></div>
+          <div class="legend" id="vol-parts"></div>
+          <button type="button" id="ask-vol" class="ask-light">
+            哪一市对这次成交变化贡献最大？ <b>↗</b>
+          </button>
+        </section>
+        <section id="sectors" class="card">
+          <header>
+            <h2>行业轮动</h2>
+            <div class="seg" id="windows" aria-label="比较区间"></div>
+          </header>
+          <p class="sub" id="sector-date"></p>
+          <h3 id="sector-lead"></h3>
+          <div class="rank" id="rank"></div>
+          <div class="rank-footer">
+            <button type="button" id="all-sectors"></button><span>相对沪深 300 · 百分点</span>
+          </div>
+          <button type="button" id="ask-sector" class="ask-light"></button>
+        </section>
+      </div>
+      <section id="markets" class="overview">
+        <header>
+          <h2>市场概览</h2>
+          <span>按各市场最近可用收盘</span>
+        </header>
+        <div class="quotes" id="quotes"></div>
+      </section>
+      <form class="composer" id="question-form">
+        <div class="context" id="context" hidden></div>
+        <div class="input-row">
+          <span class="question-icon" aria-hidden="true">✎</span
+          ><input
+            id="question"
+            aria-label="研究问题"
+            placeholder="从今天的观察继续追问…"
+            autocomplete="off"
+            required
+            maxlength="1600"
+          /><button type="submit">存为研究草稿 <span aria-hidden="true">↗</span></button>
+        </div>
+      </form>
+    </main>
+    <dialog id="dialog">
+      <div class="dialog-head">
+        <h2 id="dialog-title"></h2>
+        <button type="button" aria-label="关闭" id="close-dialog">×</button>
+      </div>
+      <div id="dialog-body"></div>
+    </dialog>
+    <script id="snapshot" type="application/json">
+      /*DATA*/
+    </script>
+    <script>
+      /*APP*/
+    </script>
+  </body>
+</html>

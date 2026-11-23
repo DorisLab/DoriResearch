@@ -3,14 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { ArrowUp } from '@phosphor-icons/react/dist/csr/ArrowUp';
 import { NotePencil } from '@phosphor-icons/react/dist/csr/NotePencil';
 import { applyAppearance, receive, send } from '../embedded/bridge';
-import { EtfCard } from './EtfCard';
-import { SectorCard, TurnoverCard, Quotes } from './MarketCards';
+import { ObservationCards } from './ObservationCards';
 import { IconAction, ObservationDialog } from './Controls';
 import { draftKey, ids, readDraft, reference, type Draft, type Ref, type Snapshot } from './data';
 import '../styles/base.css';
 import '../styles/typography.css';
 import '../styles/preview.css';
-import './market.css';
+import './standalone.css';
 
 function useAppearance() {
   useEffect(() => {
@@ -144,12 +143,7 @@ function App({ s }: { s: Snapshot }) {
     useResearchDraft(s);
   return (
     <div className="mo">
-      <EtfCard s={s} ask={ask} />
-      <div className="mo-pair">
-        <TurnoverCard s={s} ask={ask} />
-        <SectorCard s={s} ask={ask} />
-      </div>
-      <Quotes s={s} />
+      <ObservationCards s={s} ask={ask} />
       <form
         className="mo-composer"
         onSubmit={(e) => {

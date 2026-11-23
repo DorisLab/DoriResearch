@@ -13,7 +13,7 @@ export function IconAction({
 }) {
   return (
     <Tooltip content={label}>
-      <button className="icon-button" type="button" aria-label={label} onClick={onClick}>
+      <button className="icon icon-button" type="button" aria-label={label} onClick={onClick}>
         {children}
       </button>
     </Tooltip>
@@ -60,9 +60,9 @@ export function ObservationDialog({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="dialog-overlay" />
+        <Dialog.Overlay className="dialog-overlay mo-overlay" />
         <Dialog.Content
-          className="draft-dialog mo-dialog"
+          className="dialog draft-dialog mo-dialog"
           aria-describedby={undefined}
           onOpenAutoFocus={() => {
             trigger.current = document.activeElement as HTMLElement;

@@ -65,6 +65,7 @@ function FundHistory({
     <>
       <div className="mo-tools">
         <SelectField
+          menuClassName="mo-select-menu"
           label="观察基金"
           value={fund}
           onChange={choose}

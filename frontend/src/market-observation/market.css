@@ -1,14 +1,7 @@
-:root {
-  --line: var(--border);
-  color: var(--text);
-  background: var(--canvas);
-}
-body {
-  color: var(--text);
-  background: var(--canvas);
-  font-variant-numeric: tabular-nums;
-}
 .mo {
+  container-type: inline-size;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
   max-width: 1200px;
   margin: 0 auto;
   padding: clamp(14px, 3vw, 42px);
@@ -289,7 +282,7 @@ body {
   overflow: auto;
   scrollbar-gutter: stable;
 }
-.dialog-overlay {
+.mo-overlay {
   background: rgb(0 0 0 / 0.4);
 }
 .mo-dialog .dialog-title-row {
@@ -366,10 +359,10 @@ body {
   background: var(--raised);
   box-shadow: 0 0 0 1px var(--border);
 }
-.select-menu {
+.mo-select-menu {
   z-index: 150;
 }
-@media (max-width: 720px) {
+@container (max-width: 720px) {
   .mo {
     gap: 12px;
     padding: 14px;
@@ -393,7 +386,7 @@ body {
     gap: 12px;
   }
 }
-@media (max-width: 540px) {
+@container (max-width: 540px) {
   .mo-feature-body,
   .mo-pair {
     grid-template-columns: minmax(0, 1fr);
@@ -411,11 +404,46 @@ body {
   .mo-legend {
     justify-content: flex-start;
   }
-  .mo-dialog {
-    padding: 16px;
-  }
   .mo-number {
     font-size: 38px;
+  }
+}
+
+.mo-quote-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.84em;
+}
+.mo-quote-controls span {
+  min-width: 3ch;
+  text-align: center;
+}
+.mo-heading h2 {
+  margin: 0;
+}
+
+.mo-dialog {
+  --dialog-width: min(640px, calc(100% - 32px));
+}
+.mo-dialog .dialog-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.mo-quote-controls .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height, 28px);
+  height: var(--control-height, 28px);
+  padding: 0;
+}
+
+@media (max-width: 540px) {
+  .mo-dialog {
+    padding: 16px;
   }
   .mo-dialog table {
     font-size: 0.81em;

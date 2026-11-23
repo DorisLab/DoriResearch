@@ -427,11 +427,18 @@ def main() -> None:
     parser.add_argument("--sha256", required=True)
     parser.add_argument("--as-of", required=True, type=date.fromisoformat)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--snapshot-output", type=Path, help="可选的客户端评审 JSON 输出")
     args = parser.parse_args()
     data = build(Snapshot(args.edition, args.sha256, args.as_of))
+    encoded = json.dumps(data, ensure_ascii=False, allow_nan=False)
+    if args.snapshot_output:
+        args.snapshot_output.parent.mkdir(parents=True, exist_ok=True)
+        temporary = args.snapshot_output.with_suffix(".json.tmp")
+        temporary.write_text(encoded, encoding="utf-8")
+        temporary.replace(args.snapshot_output)
     subprocess.run(
         ["node", str(SOURCE / "bundle.mjs"), str(args.output.resolve())],
-        input=json.dumps(data, ensure_ascii=False, allow_nan=False),
+        input=encoded,
         encoding="utf-8",
         check=True,
     )

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { DotsThree } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { ObservationDialog, IconAction, Segments } from './Controls';
-import { MarketTable } from './Detail';
 import { fmt, ids, md, reference, signed, sum, type Snapshot } from './data';
 import type { Ask } from './EtfCard';
 function TurnoverRows({ rows, field }: { rows: Snapshot['volume']; field: 'amount' | 'volume' }) {
@@ -209,43 +208,6 @@ export function SectorCard({ s, ask }: { s: Snapshot; ask: Ask }) {
         >
           引用领涨行业提问 ↗
         </button>
-      </ObservationDialog>
-    </section>
-  );
-}
-export function Quotes({ s }: { s: Snapshot }) {
-  const [open, show] = useState(false);
-  return (
-    <section className="mo-quotes">
-      <div className="mo-heading">
-        <h2>市场概览</h2>
-        <button className="text-link" onClick={() => show(true)}>
-          全部行情
-        </button>
-      </div>
-      <div className="mo-quote-row">
-        {['000001.SH', 'sp_500', 'gold', 'us10y']
-          .map((code) => s.quotes.find((q) => q.code === code))
-          .filter((q) => !!q)
-          .map((q) => (
-            <div key={q.code}>
-              <div>
-                {q.name}
-                <time>{md(q.date)}</time>
-              </div>
-              <strong>
-                {fmt(q.price)}
-                {q.unit === '%' ? '%' : ''}
-              </strong>
-              <small>
-                {signed(q.change)}
-                {q.deltaUnit}
-              </small>
-            </div>
-          ))}
-      </div>
-      <ObservationDialog title="市场概览" open={open} close={() => show(false)}>
-        <MarketTable s={s} />
       </ObservationDialog>
     </section>
   );

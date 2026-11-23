@@ -104,9 +104,24 @@ async function checkMarkets(page, s) {
   await button(dialog, "引用领涨行业提问 ↗").click();
   assert.match(await page.locator(".mo-ref").innerText(), /5 日/);
   await button(page, "移除引用").click();
-  await button(page, "全部行情").click();
-  assert.equal(await dialog.locator("tbody tr").count(), s.quotes.length);
-  await button(dialog, "关闭").click();
+  const carousel = page.getByRole("region", { name: "市场概览" });
+  assert.deepEqual(
+    (await page.locator(".mo h2").allTextContents()).slice(0, 2),
+    ["市场概览", "国家队观察"],
+  );
+  const seen = new Set();
+  for (let i = 0; i < Math.ceil(s.quotes.length / 4); i++) {
+    for (const item of await carousel
+      .locator(".mo-quote-row time")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => node.parentElement.firstChild.textContent),
+      ))
+      seen.add(item);
+    if (s.quotes.length > 4) await button(carousel, "下一组行情").click();
+  }
+  assert.deepEqual([...seen].sort(), s.quotes.map((q) => q.name).sort());
+  assert.equal(await button(page, "全部行情").count(), 0);
+  assert.equal(await dialog.count(), 0);
 }
 async function checkDraft(page, s) {
   await button(page, "追问这次变化").click();
@@ -128,6 +143,28 @@ async function checkDraft(page, s) {
   assert((await dialog.innerText()).includes(text));
   await button(dialog, "继续编辑").click();
   assert.equal(await input.inputValue(), text);
+}
+async function checkCarousel(browser, file) {
+  const page = await browser.newPage({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.goto(pathToFileURL(path.resolve(file)).href);
+  const card = page.getByRole("region", { name: "市场概览" });
+  await card.locator("time").first().waitFor();
+  const first = await card.locator(".mo-quote-row").innerText();
+  await page.clock.fastForward(8500);
+  const second = await card.locator(".mo-quote-row").innerText();
+  assert.notEqual(second, first);
+  await card.hover();
+  await page.clock.fastForward(8500);
+  assert.equal(await card.locator(".mo-quote-row").innerText(), second);
+  await button(card, "暂停轮播").click();
+  await page.mouse.move(0, 0);
+  await page.locator(":focus").evaluate((el) => el.blur());
+  await page.clock.fastForward(8500);
+  assert.equal(await card.locator(".mo-quote-row").innerText(), second);
+  await button(card, "上一组行情").click();
+  assert.equal(await card.locator(".mo-quote-row").innerText(), first);
+  await page.close();
 }
 async function checkHost(browser, html) {
   const page = await browser.newPage({ colorScheme: "light" });
@@ -257,6 +294,7 @@ async function main() {
     assert.deepEqual(errors, []);
     assert.deepEqual(network, []);
     const html = await fs.readFile(file, "utf8");
+    await checkCarousel(browser, file);
     await checkHost(browser, html);
     await checkStates(browser, html);
     console.log(

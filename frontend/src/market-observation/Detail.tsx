@@ -1,24 +1,21 @@
 import { useState } from 'react';
 import { SelectField } from '../../ui/SelectField';
-import { fmt, ids, md, names, reference, signed, yi, type Snapshot } from './data';
+import { fmt, ids, names, reference, signed, yi, type Snapshot } from './data';
 import type { Ask } from './EtfCard';
 import { Segments } from './Controls';
-export function FlowDetail({
-  s,
-  day,
-  setDay,
-  pick,
-}: {
+interface DayDetailProps {
   s: Snapshot;
   day: string;
   setDay: (v: string) => void;
   pick: (v: string) => void;
-}) {
+}
+export function FlowDetail({ s, day, setDay, pick }: DayDetailProps) {
   const d = s.flow.find((p) => p.day === day)!;
   return (
     <>
       <div className="mo-tools">
         <SelectField
+          menuClassName="mo-select-menu"
           label="观察交易日"
           value={day}
           onChange={setDay}
@@ -128,6 +125,7 @@ export function Holdings({ s, initial, ask }: { s: Snapshot; initial: string; as
         />
         {tab === 'ETF 报告' && (
           <SelectField
+            menuClassName="mo-select-menu"
             label="披露基金"
             value={code}
             onChange={choose}
@@ -181,34 +179,5 @@ export function Holdings({ s, initial, ask }: { s: Snapshot; initial: string; as
         <p>暂无两期可比披露。</p>
       )}
     </>
-  );
-}
-export function MarketTable({ s }: { s: Snapshot }) {
-  return (
-    <table>
-      <thead>
-        <tr>
-          <th>市场</th>
-          <th>收盘</th>
-          <th>变动</th>
-          <th>数据日</th>
-        </tr>
-      </thead>
-      <tbody>
-        {s.quotes.map((q) => (
-          <tr key={q.code}>
-            <td>{q.name}</td>
-            <td>
-              {fmt(q.price)}
-              <small>{q.unit}</small>
-            </td>
-            <td>
-              {signed(q.change)} {q.deltaUnit}
-            </td>
-            <td>{md(q.date)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }

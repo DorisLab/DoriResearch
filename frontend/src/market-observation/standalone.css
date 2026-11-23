@@ -1,0 +1,10 @@
+:root {
+  --line: var(--border);
+  color: var(--text);
+  background: var(--canvas);
+}
+body {
+  color: var(--text);
+  background: var(--canvas);
+  font-variant-numeric: tabular-nums;
+}

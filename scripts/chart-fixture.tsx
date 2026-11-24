@@ -140,10 +140,13 @@ const content = {
   related: [],
   revision_note: "",
 };
+if (params.has("outline")) {
+  content.body += Array.from({length: 12}, (_,i) => "\n\n" + (i % 3 ? "###" : "##") + " " + (i % 3 ? "交易明细" : "章节 " + i) + "\n\n" + ("样本数据说明。".repeat(90))).join("");
+}
 createRoot(document.getElementById("root")).render(
   <div className="artifact-scroll">
     <PublishedPage
-      host={{ open: () => {}, reference: () => {}, protocolVersion: 1 }}
+      host={{ open: () => {}, reference: (value) => {window.lastChartReference = value;}, protocolVersion: 1 }}
       content={content}
     />
   </div>,

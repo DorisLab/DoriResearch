@@ -5,7 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import pytest
-from build import WATCH, Row, Snapshot, checked, etf_days, last_closes
+from build import WATCH, Row, Snapshot, checked, etf_days, last_closes, quote_history
 
 
 def quote(day: int, price: float, series: str = "original") -> Row:
@@ -37,6 +37,34 @@ def test_changed_input_is_rejected(tmp_path: Path) -> None:
     path.write_bytes(b"revision")
     with pytest.raises(ValueError, match="校验失败"):
         checked(path, digest)
+
+
+def test_history_keeps_latest_series_and_gaps_at_conflicting_or_missing_closes() -> None:
+    latest = quote(24, 124)
+    rows = [quote(day, 100 + day) for day in range(1, 25)]
+    rows.extend([quote(12, 7, "other"), quote(14, 8), latest])
+    rows[14] = quote(15, 9, "other")
+    history = quote_history(rows, latest)
+    assert len(history) == 20
+    assert history[0] == {"date": "2026-11-05", "close": 105}
+    assert history[7]["close"] == 112
+    assert history[9]["close"] is None
+    assert history[10]["close"] is None
+    assert history[-1] == {"date": "2026-11-24", "close": 124}
+
+
+def test_candles_require_one_consistent_complete_bar_from_the_displayed_series() -> None:
+    bars = [dict(quote(day, 103), open=101, high=110, low=98) for day in range(10, 16)]
+    latest = bars[-1]
+    bars.extend([bars[0], dict(bars[0], series_id="other", open=102), dict(bars[1], high=111)])
+    bars[2]["open"] = None
+    bars[3]["low"] = 105
+    bars[4]["high"] = float("inf")
+    history = quote_history(bars, latest)
+    assert history[0] == {"date": "2026-11-10", "open": 101, "high": 110, "low": 98, "close": 103}
+    for point in history[1:-1]:
+        assert set(point) == {"date", "close"} and point["close"] == 103
+    assert history[-1]["open"] == 101
 
 
 def test_fixed_pool_requires_every_comparable_member(

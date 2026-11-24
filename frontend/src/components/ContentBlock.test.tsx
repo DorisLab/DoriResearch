@@ -95,3 +95,32 @@ it('manual backtest passes temporary parameters and opens its independent saved 
   await waitFor(() => expect(host.open).toHaveBeenCalledWith({ ...result, title: '策略回测结果' }));
   expect(host.open).toHaveBeenCalledTimes(1);
 });
+
+it('freezes displayed rows in their current order without selecting or sending a row', async () => {
+  const cite = vi.fn();
+  const request = vi.fn().mockImplementation(async (_op, args) => ({
+    columns: ['日期', '成交额（亿元）'],
+    total: 2,
+    page: 1,
+    rows: (args.sort ? ['11-12', '11-13'] : ['11-13', '11-12']).map((date) => ({
+      日期: date,
+      '成交额（亿元）': 2.5,
+    })),
+  }));
+  render(
+    <ContentBlock
+      kind="datatable"
+      value='{"src":"volume.csv"}'
+      reference={reference}
+      host={{ ...host, request, reference: cite }}
+    />,
+  );
+  await userEvent.click(await screen.findByText('11-13'));
+  expect(cite).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole('button', { name: '研究表格操作' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: '引用到对话' }));
+  const saved = cite.mock.calls[0][0];
+  await userEvent.click(screen.getByRole('button', { name: '日期' }));
+  await waitFor(() => expect(screen.getAllByRole('row')[1]).toHaveTextContent('11-12'));
+  expect(saved.quote).toContain('日期\t成交额（亿元）\n11-13\t2.5\n11-12\t2.5');
+});

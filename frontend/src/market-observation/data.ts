@@ -54,6 +54,7 @@ export interface Snapshot {
     change: number;
     deltaUnit: string;
     source: string;
+    history: { date: string; close: number | null; open?: number; high?: number; low?: number }[];
   }[];
 }
 export const names: Record<string, string> = {
@@ -85,6 +86,7 @@ export const yi = (n: number | null | undefined) => (n == null ? null : n / 1e8)
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const md = (s: string) => s.slice(5).replace('-', '/');
 export interface Ref {
+  chartRange?: string;
   title: string;
   detail: unknown;
   edition: number;

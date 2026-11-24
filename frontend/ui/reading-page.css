@@ -1,0 +1,88 @@
+.artifact-scroll,
+.studio-scroll,
+.market-observation-scroll,
+.market-preview {
+  container: reading-pane / inline-size;
+  scrollbar-gutter: stable;
+}
+.reading-page.reading-page {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: 48px 48px 64px;
+  min-width: 0;
+  position: relative;
+}
+.reading-header {
+  margin-bottom: 24px;
+}
+.reading-header h1 {
+  display: flex;
+  align-items: baseline;
+  gap: 0.48em;
+  margin: 0;
+  font-weight: 600;
+  font-size: calc(var(--ui-font-size, 15px) * 1.45);
+  line-height: 1.35;
+  font-family: var(--font-ui, sans-serif);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.reading-header[data-detail] h1 {
+  font-size: calc(var(--ui-font-size, 15px) * 1.6);
+}
+.reading-header h1 > svg {
+  align-self: flex-start;
+  margin-top: 0.19em;
+  width: 0.95em;
+  height: 0.95em;
+  flex: none;
+  color: var(--muted);
+}
+.mo > .reading-header {
+  margin-bottom: 4px;
+}
+@container reading-pane (max-width: 850px) {
+  .reading-page.reading-page {
+    padding: 32px 24px 48px;
+  }
+}
+@container reading-pane (max-width: 540px) {
+  .reading-page.reading-page {
+    padding: 24px 16px 40px;
+  }
+}
+.reading-header .studio-sections {
+  margin-top: 20px;
+  gap: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.reading-header .studio-sections button {
+  position: relative;
+  padding: 6px 3px 10px;
+  border-radius: 0;
+  font-size: 1.05em;
+}
+.reading-header .studio-sections button[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+  background: transparent;
+}
+.reading-header .studio-sections button[aria-current]::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent);
+}
+.report-toolbar .report-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.reading-page .related-publications {
+  margin-block: 32px 0;
+}

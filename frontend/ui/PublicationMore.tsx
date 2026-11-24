@@ -1,7 +1,6 @@
-import * as Menu from '@radix-ui/react-dropdown-menu';
-import { DotsThree, Archive, ArrowCounterClockwise } from '@phosphor-icons/react';
+import { Tooltip } from './Tooltip';
+import { Archive, ArrowCounterClockwise } from '@phosphor-icons/react';
 import './publication-more.css';
-
 export interface PublicationActions {
   archived: boolean;
   busy: boolean;
@@ -9,23 +8,11 @@ export interface PublicationActions {
 }
 export function PublicationMore({ archived, busy, archive }: PublicationActions) {
   return (
-    <Menu.Root>
-      <Menu.Trigger className="publication-more" aria-label="更多" disabled={busy}>
-        <DotsThree aria-hidden="true" />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Content
-          className="publication-more-menu"
-          align="end"
-          sideOffset={6}
-          collisionPadding={8}
-        >
-          <Menu.Item onSelect={archive} disabled={busy}>
-            {archived ? <ArrowCounterClockwise /> : <Archive />}
-            {archived ? '取消归档' : '归档'}
-          </Menu.Item>
-        </Menu.Content>
-      </Menu.Portal>
-    </Menu.Root>
+    <Tooltip content={archived ? '恢复到研究室' : '归档后可在归档记录中恢复，满 7 天自动删除'}>
+      <button type="button" className="publication-archive" onClick={archive} disabled={busy}>
+        {archived ? <ArrowCounterClockwise /> : <Archive />}
+        {archived ? '取消归档' : '归档'}
+      </button>
+    </Tooltip>
   );
 }

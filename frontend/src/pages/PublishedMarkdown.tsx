@@ -1,3 +1,5 @@
+import { TableBlock } from '../../ui/DataView';
+import { dataReference } from '../components/chartReference';
 import { createContext, useContext } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -44,11 +46,27 @@ const components: Components = {
       <span>{alt}</span>
     );
   },
-  table: ({ children }) => (
-    <div className="table-scroll" role="region" aria-label="研究数据表" tabIndex={0}>
-      <table>{children}</table>
-    </div>
-  ),
+  table: function MarkdownTable({ children, node }) {
+    const { content, host } = useSource();
+    return (
+      <TableBlock
+        label="研究表格"
+        cite={(view) =>
+          host.reference(
+            dataReference(
+              { ...content.item.reference, title: content.item.title },
+              'table:body:' + node?.position?.start.line,
+              view,
+            ),
+          )
+        }
+      >
+        <div className="table-scroll" role="region" aria-label="研究数据表" tabIndex={0}>
+          <table>{children}</table>
+        </div>
+      </TableBlock>
+    );
+  },
   pre: function Code({ children, node }) {
     const { content, host } = useSource();
     const code = node?.children[0];
@@ -61,6 +79,7 @@ const components: Components = {
         return (
           <ContentBlock
             title={content.item.title}
+            locator={'body:' + node?.position?.start.line}
             kind={language}
             value={value}
             reference={content.item.reference}

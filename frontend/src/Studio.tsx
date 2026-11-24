@@ -1,3 +1,4 @@
+import { ReadingPage, ReadingHeader } from '../ui/ReadingPage';
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { ResearchIcon } from './components/ResearchIcon';
 import { StudyEntries, StrategyEntries } from './components/StudioEntries';
@@ -55,7 +56,7 @@ export function Studio({
           if (page) patch({ scroll: event.currentTarget.scrollTop });
         }}
       >
-        <div className="studio-content">
+        <ReadingPage className="studio-content">
           <StudioHeader
             section={state.section}
             change={(section) => setState((current) => ({ ...current, section }))}
@@ -77,7 +78,7 @@ export function Studio({
             filtered={!!(view.query || view.series)}
             change={(next) => patch({ page: next, scroll: 0 })}
           />
-        </div>
+        </ReadingPage>
       </div>
     </div>
   );
@@ -85,11 +86,7 @@ export function Studio({
 
 function StudioHeader({ section, change }: { section: Section; change(section: Section): void }) {
   return (
-    <header className="studio-header">
-      <h1>
-        <ResearchIcon kind="research-room" />
-        我的研究室
-      </h1>
+    <ReadingHeader title="我的研究室" icon={<ResearchIcon kind="research-room" />}>
       <nav className="studio-sections" aria-label="我的研究室板块">
         {(
           [
@@ -107,7 +104,7 @@ function StudioHeader({ section, change }: { section: Section; change(section: S
           </button>
         ))}
       </nav>
-    </header>
+    </ReadingHeader>
   );
 }
 

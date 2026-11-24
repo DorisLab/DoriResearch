@@ -1,16 +1,27 @@
 import { useState } from 'react';
-import { DotsThree } from '@phosphor-icons/react/dist/csr/DotsThree';
-import { ObservationDialog, IconAction, Segments } from './Controls';
-import { fmt, ids, md, reference, signed, sum, type Snapshot } from './data';
+import { DataActions, TableBlock } from '../../ui/DataView';
+import { marketCite } from './marketDataView';
+import { ObservationDialog, Segments } from './Controls';
+import { fmt, ids, md, signed, sum, type Snapshot } from './data';
 import type { Ask } from './EtfCard';
-function TurnoverRows({ rows, field }: { rows: Snapshot['volume']; field: 'amount' | 'volume' }) {
+function TurnoverRows({
+  rows,
+  field,
+  unit,
+}: {
+  rows: Snapshot['volume'];
+  field: 'amount' | 'volume';
+  unit: string;
+}) {
   return (
     <table>
       <thead>
         <tr>
-          {['交易日', '沪市', '深市', '京市'].map((k) => (
-            <th key={k}>{k}</th>
-          ))}
+          {['交易日', ...['沪市', '深市', '京市'].map((name) => name + '（' + unit + '）')].map(
+            (k) => (
+              <th key={k}>{k}</th>
+            ),
+          )}
         </tr>
       </thead>
       <tbody>
@@ -40,7 +51,7 @@ function SectorRows({
       <thead>
         <tr>
           <th>申万一级行业</th>
-          <th>{period}相对涨跌</th>
+          <th>{period}相对涨跌（百分点）</th>
         </tr>
       </thead>
       <tbody>
@@ -69,9 +80,22 @@ export function TurnoverCard({ s, ask }: { s: Snapshot; ask: Ask }) {
     <section className="mo-card">
       <div className="mo-heading">
         <h2>三市成交</h2>
-        <IconAction label="三市成交明细" onClick={() => show(true)}>
-          <DotsThree />
-        </IconAction>
+        <DataActions
+          chart
+          label="三市成交"
+          read={() => ({
+            columns: ['交易日', '三市合计' + metric + '（' + unit + '）'],
+            rows: rows.map((row, i) => [row.day, fmt(series[i])]),
+            context: '较此前 5 日均值 ' + signed(100 * (latest / avg - 1), 1) + '%',
+          })}
+          cite={marketCite(
+            s,
+            ask,
+            '三市' + metric,
+            [ids.volume, ids.calendar],
+            rows[0].day + ' 至 ' + last.day,
+          )}
+        />
       </div>
       <div className="mo-value">
         {fmt(latest)}
@@ -91,6 +115,9 @@ export function TurnoverCard({ s, ask }: { s: Snapshot; ask: Ask }) {
         <span>{md(rows[0].day)}</span>
         <span>{md(last.day)}</span>
       </div>
+      <button className="text-link" onClick={() => show(true)}>
+        三市成交明细
+      </button>
       <ObservationDialog title="三市成交明细" open={open} close={() => show(false)}>
         <div className="mo-tools">
           <Segments
@@ -101,28 +128,15 @@ export function TurnoverCard({ s, ask }: { s: Snapshot; ask: Ask }) {
           />
           <span>{unit}</span>
         </div>
-        <TurnoverRows rows={rows} field={field} />
-        <button
-          className="text-link mo-follow"
-          onClick={() => {
+        <TableBlock
+          label="三市成交明细"
+          cite={(view) => {
             show(false);
-            ask(
-              '哪一市对这次成交变化贡献最大？',
-              reference(
-                s,
-                '三市' + metric + ' · ' + last.day,
-                {
-                  市场: ['沪', '深', '京'],
-                  单位: unit,
-                  最近六日: rows.slice(-6).map((r) => [r.day, r[field]]),
-                },
-                [ids.volume, ids.calendar],
-              ),
-            );
+            marketCite(s, ask, '三市' + metric + '明细', [ids.volume, ids.calendar])(view);
           }}
         >
-          引用这组数据提问 ↗
-        </button>
+          <TurnoverRows rows={rows} field={field} unit={unit} />
+        </TableBlock>
       </ObservationDialog>
     </section>
   );
@@ -143,16 +157,28 @@ export function SectorCard({ s, ask }: { s: Snapshot; ask: Ask }) {
     w = parseInt(period);
   const industry = s.industry,
     rank = [...industry.rows].sort((a, b) => b.excess[w] - a.excess[w]),
-    leader = rank[0],
     shown = [rank[0], rank[1], rank.at(-1)!],
     scale = Math.max(...shown.map((r) => Math.abs(r.excess[w])), 0.01);
   return (
     <section className="mo-card">
       <div className="mo-heading">
         <h2>行业轮动</h2>
-        <IconAction label="全部行业明细" onClick={() => show(true)}>
-          <DotsThree />
-        </IconAction>
+        <DataActions
+          chart
+          label="行业轮动"
+          read={() => ({
+            columns: ['申万一级行业', period + '相对沪深 300（百分点）'],
+            rows: shown.map((r) => [r.name, signed(r.excess[w], 1)]),
+            context: industry.start[w] + ' 至 ' + industry.end + ' · 前二 / 末位',
+          })}
+          cite={marketCite(
+            s,
+            ask,
+            '行业轮动 · ' + period,
+            [ids.sw, ids.index, ids.calendar],
+            industry.start[w] + ' 至 ' + industry.end,
+          )}
+        />
       </div>
       <div className="mo-rank-label">
         {period}相对沪深 300 <span>百分点</span>
@@ -180,34 +206,24 @@ export function SectorCard({ s, ask }: { s: Snapshot; ask: Ask }) {
         </span>
         <span>前二 / 末位</span>
       </div>
+      <button className="text-link" onClick={() => show(true)}>
+        全部行业明细
+      </button>
       <ObservationDialog title="行业轮动" open={open} close={() => show(false)}>
         <div className="mo-tools">
           <SectorPeriods period={period} set={set} />
           <span>相对沪深 300 · 百分点</span>
         </div>
-        <SectorRows rank={rank} w={w} period={period} />
-        <button
-          className="text-link mo-follow"
-          onClick={() => {
+        <TableBlock
+          label="行业明细"
+          context={industry.start[w] + ' 至 ' + industry.end + ' · 相对沪深 300'}
+          cite={(view) => {
             show(false);
-            ask(
-              leader.name + '与大盘的差距在哪几天拉开？',
-              reference(
-                s,
-                leader.name + ' · ' + period,
-                {
-                  比较区间: [industry.start[w], industry.end],
-                  基准: '沪深300',
-                  单位: '百分点',
-                  头名: leader,
-                },
-                [ids.sw, ids.index, ids.calendar],
-              ),
-            );
+            marketCite(s, ask, '行业轮动 · ' + period, [ids.sw, ids.index, ids.calendar])(view);
           }}
         >
-          引用领涨行业提问 ↗
-        </button>
+          <SectorRows rank={rank} w={w} period={period} />
+        </TableBlock>
       </ObservationDialog>
     </section>
   );

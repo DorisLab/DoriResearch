@@ -1,15 +1,18 @@
+import { TableBlock } from '../../ui/DataView';
+import { flowSources, marketCite } from './marketDataView';
 import { useState } from 'react';
 import { SelectField } from '../../ui/SelectField';
 import { fmt, ids, names, reference, signed, yi, type Snapshot } from './data';
 import type { Ask } from './EtfCard';
 import { Segments } from './Controls';
 interface DayDetailProps {
+  ask: Ask;
   s: Snapshot;
   day: string;
   setDay: (v: string) => void;
   pick: (v: string) => void;
 }
-export function FlowDetail({ s, day, setDay, pick }: DayDetailProps) {
+export function FlowDetail({ s, day, setDay, pick, ask }: DayDetailProps) {
   const d = s.flow.find((p) => p.day === day)!;
   return (
     <>
@@ -22,48 +25,54 @@ export function FlowDetail({ s, day, setDay, pick }: DayDetailProps) {
           options={[...s.flow].reverse().map((r) => ({ value: r.day, label: r.day }))}
         />
       </div>
-      <table>
-        <thead>
-          <tr>
-            <th>基金</th>
-            <th>
-              份额增减
-              <br />
-              亿份
-            </th>
-            <th>较上日</th>
-            <th>
-              估算净申赎
-              <br />
-              亿元
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {Object.keys(names).map((code) => {
-            const r = d.members[code];
-            return (
-              <tr key={code}>
-                <td>
-                  <button className="text-link" onClick={() => pick(code)}>
-                    {names[code]}
-                  </button>
-                  <small>{code}</small>
-                </td>
-                <td>{signed(yi(r?.change))}</td>
-                <td>{r?.pct != null ? signed(r.pct) + '%' : '—'}</td>
-                <td>{signed(yi(r?.amount))}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th colSpan={3}>观察池合计</th>
-            <td>{signed(yi(d.net))}</td>
-          </tr>
-        </tfoot>
-      </table>
+      <TableBlock
+        label="每日份额明细"
+        context={day}
+        cite={marketCite(s, ask, '观察池份额明细 · ' + day, flowSources)}
+      >
+        <table>
+          <thead>
+            <tr>
+              <th>基金（{day}）</th>
+              <th>
+                份额增减
+                <br />
+                亿份
+              </th>
+              <th>较上日</th>
+              <th>
+                估算净申赎
+                <br />
+                亿元
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.keys(names).map((code) => {
+              const r = d.members[code];
+              return (
+                <tr key={code}>
+                  <td>
+                    <button className="text-link" onClick={() => pick(code)}>
+                      {names[code]}
+                    </button>
+                    <small>{code}</small>
+                  </td>
+                  <td>{signed(yi(r?.change))}</td>
+                  <td>{r?.pct != null ? signed(r.pct) + '%' : '—'}</td>
+                  <td>{signed(yi(r?.amount))}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th colSpan={3}>观察池合计</th>
+              <td>{signed(yi(d.net))}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </TableBlock>
       <p>
         观察池共 8 只，完整净额覆盖 {d.valid}/8 只。7 只宽基 ETF 的估算净额小计为{' '}
         {s.broad.every((k) => d.members[k]?.amount != null)
@@ -135,26 +144,14 @@ export function Holdings({ s, initial, ask }: { s: Snapshot; initial: string; as
       </div>
       {tab === 'ETF 报告' ? (
         <>
-          <HolderRows rows={rows} />
+          <TableBlock
+            label="持仓披露"
+            context={names[code] + ' · ' + code}
+            cite={marketCite(s, ask, names[code] + '持仓披露', [ids.reports])}
+          >
+            <HolderRows rows={rows} />
+          </TableBlock>
           <p>报告期末的具名持仓。两次披露之间的主体交易未知。</p>
-          {rows.length > 0 && (
-            <button
-              className="text-link"
-              onClick={() =>
-                ask(
-                  '这只 ETF 最近两期披露的持仓有什么变化？',
-                  reference(
-                    s,
-                    names[code] + ' · ' + rows.at(-1)!.period,
-                    { 基金: code, 报告: rows.slice(-2) },
-                    [ids.reports],
-                  ),
-                )
-              }
-            >
-              引用持仓披露提问 ↗
-            </button>
-          )}
         </>
       ) : e.pairs ? (
         <>

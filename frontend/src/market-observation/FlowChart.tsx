@@ -2,17 +2,21 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { init, use as registerCharts } from 'echarts/core';
 import { BarChart, LineChart } from 'echarts/charts';
 import { GridComponent, TooltipComponent } from 'echarts/components';
-import { CanvasRenderer } from 'echarts/renderers';
+import { SVGRenderer } from 'echarts/renderers';
 import { connectChartSelection } from '../components/chartSelection';
 import { chartAppearance } from '../components/chartAppearance';
 import { fmt, md, signed, yi, type Day } from './data';
-registerCharts([BarChart, LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
+registerCharts([BarChart, LineChart, GridComponent, TooltipComponent, SVGRenderer]);
 
-function axes(days: Day[], color: (name: string) => string) {
+function axes(
+  days: Day[],
+  color: (name: string) => string,
+  axisLabel: ReturnType<typeof chartAppearance>['xAxis']['axisLabel'],
+) {
   const axis = {
     axisTick: { show: false },
     axisLine: { show: false },
-    axisLabel: { color: color('--muted'), fontSize: 10 },
+    axisLabel,
   };
   return {
     xAxis: {
@@ -23,7 +27,7 @@ function axes(days: Day[], color: (name: string) => string) {
         ...axis.axisLabel,
         showMinLabel: true,
         showMaxLabel: true,
-        interval: Math.max(0, Math.ceil(days.length / 4) - 1),
+        hideOverlap: true,
       },
     },
     yAxis: [
@@ -52,7 +56,7 @@ function flowOption(days: Day[], fund: string, compact: boolean) {
     dataZoom: [],
     animation: false,
     grid: { left: 4, right: 4, top: 10, bottom: 0, containLabel: true },
-    ...axes(days, color),
+    ...axes(days, color, theme.xAxis.axisLabel),
     tooltip: {
       ...(theme.tooltip as Record<string, unknown>),
       trigger: 'axis',
@@ -104,7 +108,7 @@ export function FlowChart({
   const selectDay = useEffectEvent(onDay);
   useEffect(() => {
     const el = node.current!;
-    const chart = init(el);
+    const chart = init(el, undefined, { renderer: 'svg' });
     const refresh = () => chart.setOption(flowOption(days, fund, el.clientWidth < 500), true);
     refresh();
     let index = days.length - 1;
@@ -140,7 +144,7 @@ export function FlowChart({
       className="mo-flow-chart"
       role="button"
       tabIndex={0}
-      title="左右方向键选择交易日，回车选取"
+      aria-description="左右方向键选择交易日，回车查看份额明细"
       aria-label={(fund === 'pool' ? '每日估算净申赎' : '每日基金份额变化') + '及同期上证指数'}
       ref={node}
     />

@@ -8,6 +8,56 @@ const root = resolve(import.meta.dirname, "..");
 const require = createRequire(resolve(root, "frontend/package.json"));
 const { createServer } = await import(pathToFileURL(require.resolve("vite")));
 const { chromium } = require("playwright");
+async function verifyReadingViews(page, base, output) {
+  await page.setViewportSize({width:1600,height:700});
+  await page.goto(base + "__charts?case=legend&outline=1");
+  const aside = page.getByRole("navigation", {name:"文章目录"});
+  await aside.waitFor();
+  await page.screenshot({path: resolve(output, "long-article-wide.png")});
+  const bounds = await page.locator(".reading-page").boundingBox();
+  assert.equal(bounds.width,1080);
+  await aside.getByRole("button",{name:"章节 6"}).click();
+  await page.waitForFunction(() => document.querySelector(".article-outline [aria-current]")?.textContent === "章节 6");
+  await page.setViewportSize({width:720,height:700});
+  assert.equal(await aside.isVisible(),false);
+  await page.getByRole("button",{name:"目录",exact:true}).click();
+  await page.screenshot({path: resolve(output, "long-article-narrow.png")});
+  await page.getByRole("menuitem",{name:"章节 3"}).click();
+  assert.equal(await page.getByRole("menu").count(),0);
+  await page.evaluate(() => {
+    const chart = window.chartFixture();
+    chart.dispatchAction({type:"dataZoom",start:25,end:65});
+    chart.dispatchAction({type:"legendToggleSelect",name:"第1组较长的研究策略名称与比较条件"});
+  });
+  const actions = page.getByRole("button",{name:"研究图表操作"});
+  await actions.click();
+  await page.getByRole("menuitem",{name:"查看数据"}).click();
+  const dialog = page.getByRole("dialog");
+  const visible = await dialog.locator("tbody tr").allTextContents();
+  assert.ok(visible.length > 7 && visible.length <= 250);
+  assert.ok(visible.every(row => !row.includes("第1组") && !row.includes("2026-08-01")));
+  assert.ok(visible.some(row => row.includes("2026-08-25")));
+  await dialog.getByRole("button",{name:"关闭"}).click();
+  await actions.click();
+  await page.getByRole("menuitem",{name:"引用到对话"}).click();
+  const frozen = await page.evaluate(() => window.lastChartReference.quote);
+  // Exercise the copy path without changing the workstation clipboard.
+  await page.evaluate(() => {
+    document.execCommand = (command) => {
+      if (command !== 'copy') return false;
+      const transfer = new DataTransfer();
+      document.dispatchEvent(new ClipboardEvent('copy',{clipboardData:transfer,cancelable:true}));
+      window.copiedView = transfer.getData('text/plain');
+      return true;
+    };
+  });
+  await actions.click();
+  await page.getByRole('menuitem',{name:'复制数据'}).click();
+  assert.equal(await page.evaluate(() => window.copiedView),frozen);
+  assert.ok(frozen.includes("2026-08-25") && !frozen.includes("第1组"));
+  await page.evaluate(() => window.chartFixture().dispatchAction({type:"dataZoom",start:0,end:100}));
+  assert.equal(await page.evaluate(() => window.lastChartReference.quote), frozen);
+}
 export async function verifyCharts(connectedBrowser) {
   const output = resolve(
     root,
@@ -223,6 +273,7 @@ export async function verifyCharts(connectedBrowser) {
         assert.deepEqual(resized, restored, "Resize must preserve user view");
       }
     }
+    await verifyReadingViews(page, server.resolvedUrls.local[0], output);
     assert.deepEqual(errors, []);
     await page.close();
     console.log(`PASS ${results.length} rendered scenarios: ${output}`);

@@ -2,9 +2,6 @@
   container-type: inline-size;
   color: var(--text);
   font-variant-numeric: tabular-nums;
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: clamp(14px, 3vw, 42px);
   display: grid;
   gap: 16px;
   line-height: 1.5;
@@ -23,15 +20,15 @@
 .mo-tools,
 .mo-legend,
 .mo-axis,
-.mo-rank-label,
-.mo-quote-row > div > div {
+.mo-rank-label {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
 .mo-heading h2 {
-  font-size: 1.08em;
+  margin: 0;
+  font-size: 1.1em;
   letter-spacing: 0;
   font-weight: 600;
 }
@@ -45,14 +42,21 @@
 .mo-tools > span {
   color: var(--muted);
 }
-.mo time,
-.mo-caption,
-.mo-legend,
-.mo-axis,
-.mo-rank-label,
-.mo-card-foot,
-.mo-ref {
-  font-size: 0.85em;
+/* Readings use the same content face as research values and the conversation editor. */
+.mo-quote-label > span,
+.mo-quote-value,
+.mo-direction,
+.mo-number,
+.mo-value,
+.mo-ranks > div,
+.mo-dialog .mo-draft-text,
+.mo-input-row input,
+.mo-dialog textarea {
+  font-family: var(--font-content);
+  font-size: var(--content-font-size);
+  font-weight: var(--font-content-weight, 400);
+  font-style: var(--font-content-style, normal);
+  font-stretch: var(--font-content-stretch, normal);
 }
 .mo-feature-body {
   display: grid;
@@ -62,39 +66,42 @@
   margin: 20px 0;
 }
 .mo-direction {
-  font-size: 1.35em;
-  font-weight: 550;
+  font-size: calc(var(--content-font-size) * 1.15);
+  font-weight: 600;
   margin: 9px 0 1px;
 }
 .mo-number,
 .mo-value {
   font-weight: 600;
-  letter-spacing: -0.04em;
-  line-height: 1.15;
+  line-height: 1.3;
 }
 .mo-number {
-  font-size: clamp(34px, 3.6vw, 56px);
+  font-size: calc(var(--content-font-size) * 2.5);
 }
 .mo-number small,
 .mo-value small {
-  font-size: 14px;
+  display: inline-block;
+  white-space: nowrap;
+  font-size: var(--ui-font-size);
   color: var(--muted);
   letter-spacing: 0;
-  font-weight: 400;
   margin-left: 6px;
 }
 .mo-change {
   margin-top: 9px;
-  font-size: 0.88em;
 }
 .mo-flow-chart {
   width: 100%;
   height: 180px;
 }
+.mo-flow-chart svg text,
+.mo-trend-line svg text {
+  font-stretch: var(--font-ui-stretch, normal);
+}
 .mo-legend {
   justify-content: flex-end;
-  gap: 16px;
-  font-size: 0.78em;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 .mo-legend span,
 .mo-card-foot button,
@@ -121,7 +128,6 @@
 }
 .mo .text-link,
 .mo-dialog .text-link {
-  font-size: 0.9em;
   color: var(--link);
   display: inline-flex;
   align-items: center;
@@ -140,7 +146,7 @@
   margin-bottom: 10px;
 }
 .mo-value {
-  font-size: 2em;
+  font-size: calc(var(--content-font-size) * 1.75);
   margin: 4px 0;
 }
 .mo-volbars {
@@ -161,7 +167,6 @@
   opacity: 1;
 }
 .mo-axis {
-  font-size: 0.75em;
   margin-top: 4px;
 }
 .mo-rank-label {
@@ -174,13 +179,12 @@
 }
 .mo-ranks > div {
   display: grid;
-  grid-template-columns: 60px 1fr 48px;
+  grid-template-columns: minmax(4em, max-content) minmax(0, 1fr) max-content;
   align-items: center;
   gap: 8px;
-  font-size: 0.88em;
 }
 .mo-ranks b {
-  font-weight: 500;
+  font-weight: inherit;
   text-align: right;
 }
 .mo-track {
@@ -198,34 +202,60 @@
   height: 100%;
   border-radius: 2px;
 }
-.mo-quotes {
-  border-color: transparent;
-  background: var(--surface);
-}
 .mo-quote-row {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-top: 12px;
-  gap: 20px;
+  gap: 12px clamp(36px, 5cqi, 48px);
 }
-.mo-quote-row > div {
+.mo-quote {
+  display: grid;
+  grid-template-rows: 1fr auto;
   min-width: 0;
+  color: var(--text);
+  border-radius: var(--radius-control);
+  padding: 5px 6px;
+  text-align: left;
+  margin-inline: -6px;
+  background: transparent;
+  cursor: pointer;
 }
-.mo-quote-row > div > div {
-  font-size: 0.84em;
-  justify-content: flex-start;
+.mo-quote:hover,
+.mo-quote:focus-visible {
+  background: var(--hover);
+}
+.mo-quote-label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
   gap: 6px;
 }
 .mo-quote-row time {
-  font-size: 0.86em;
+  white-space: nowrap;
+}
+.mo-quote-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 6px;
+  color: var(--muted);
+}
+.mo-quote-value[data-direction='up'] {
+  color: var(--danger);
+}
+.mo-quote-value[data-direction='down'] {
+  color: var(--success);
 }
 .mo-quote-row strong {
   font-size: 1.15em;
-  margin-right: 6px;
+  font-weight: 600;
 }
-.mo-quote-row small {
-  font-size: 0.78em;
-  color: var(--muted);
+.mo-quote-change {
+  margin-inline-start: auto;
+  text-align: end;
+  white-space: nowrap;
+  font-size: 1em;
+  font-weight: max(500, var(--font-content-weight, 400));
 }
 .mo-composer {
   position: sticky;
@@ -247,7 +277,6 @@
   background: transparent;
   border: none;
   color: var(--text);
-  font: inherit;
   outline-offset: 1px;
 }
 .mo-submit {
@@ -292,7 +321,6 @@
   justify-content: flex-start;
   flex-wrap: wrap;
   margin: 12px 0;
-  font-size: 0.9em;
 }
 .mo-dialog .primary {
   background: var(--send);
@@ -304,33 +332,35 @@
 .mo-dialog table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.89em;
+}
+.mo-dialog .data-block {
+  overflow-x: auto;
 }
 .mo-dialog th,
 .mo-dialog td {
   padding: 8px 5px;
   border-bottom: 1px solid var(--border);
-  font-weight: 400;
+  font-weight: inherit;
   text-align: right;
 }
 .mo-dialog th {
   color: var(--muted);
-  font-size: 0.9em;
+}
+.mo-dialog td .text-link {
+  font: inherit;
 }
 .mo-dialog :is(th, td):first-child {
   text-align: left;
 }
 .mo-dialog td small {
   display: block;
-  font-size: 0.83em;
   color: var(--muted);
 }
 .mo-dialog p {
-  font-size: 0.86em;
+  font-size: var(--ui-font-size);
   line-height: 1.65;
 }
 .mo-dialog .mo-draft-text {
-  font-size: 1em;
   color: var(--text);
   overflow-wrap: anywhere;
 }
@@ -353,7 +383,6 @@
 .mo-segments button {
   padding: 3px 9px;
   border-radius: 6px;
-  font-size: 0.92em;
 }
 .mo-segments button[aria-pressed='true'] {
   background: var(--raised);
@@ -362,10 +391,19 @@
 .mo-select-menu {
   z-index: 150;
 }
+.mo-select-menu .select-option-text small,
+.mo-tools .select-option-text small {
+  font-size: var(--ui-font-size);
+}
+@container (max-width: 800px) {
+  .mo-quote-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(20px, 5cqi, 32px);
+  }
+}
 @container (max-width: 720px) {
   .mo {
     gap: 12px;
-    padding: 14px;
   }
   .mo-card,
   .mo-quotes {
@@ -377,10 +415,6 @@
   }
   .mo-flow-chart {
     height: 155px;
-  }
-  .mo-quote-row {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
   }
   .mo-pair {
     gap: 12px;
@@ -404,24 +438,36 @@
   .mo-legend {
     justify-content: flex-start;
   }
-  .mo-number {
-    font-size: 38px;
-  }
 }
 
-.mo-quote-controls {
+.mo-page-dots {
   display: flex;
   align-items: center;
-  gap: 4px;
-  color: var(--muted);
-  font-size: 0.84em;
 }
-.mo-quote-controls span {
-  min-width: 3ch;
-  text-align: center;
+.mo-page-dots button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  cursor: pointer;
+  border-radius: var(--radius-control);
 }
-.mo-heading h2 {
-  margin: 0;
+.mo-page-dots button::after {
+  content: '';
+  width: 15px;
+  height: 4px;
+  background: var(--subtle);
+  opacity: 0.48;
+  border-radius: 3px;
+}
+.mo-page-dots button[aria-current]::after {
+  width: 21px;
+  background: var(--text);
+  opacity: 1;
+}
+.mo-page-dots button:hover {
+  background: var(--hover);
 }
 
 .mo-dialog {
@@ -432,23 +478,37 @@
   align-items: center;
   justify-content: space-between;
 }
-.mo-quote-controls .icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height, 28px);
-  height: var(--control-height, 28px);
-  padding: 0;
+.mo-dialog .dialog-title-row h2 {
+  font-size: calc(var(--ui-font-size) * 1.2857);
+}
+.mo-trend-tools {
+  margin-bottom: 8px;
+}
+.mo-trend-line {
+  width: 100%;
+  height: clamp(170px, 32vh, 280px);
+}
+.mo-quote-tooltip {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 1.5em;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.mo-quote-tooltip dd {
+  margin: 0;
+  text-align: right;
+}
+.mo-quote-tooltip dd:first-of-type {
+  color: var(--muted);
 }
 
 @media (max-width: 540px) {
   .mo-dialog {
     padding: 16px;
   }
-  .mo-dialog table {
-    font-size: 0.81em;
-  }
-  .mo-dialog .mo-tools > span {
-    font-size: 0.85em;
-  }
+}
+
+.market-preview > .mo-composer {
+  width: min(760px, calc(100% - 32px));
 }

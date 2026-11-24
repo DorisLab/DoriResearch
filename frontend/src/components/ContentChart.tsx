@@ -3,22 +3,23 @@ import * as echarts from 'echarts';
 import { connectChartView, type ChartView } from './chartView';
 import { chartHeading } from './contentChartOption';
 import { chartReflow, loadChartContent } from './contentChartLifecycle';
-import { connectChartSelection } from './chartSelection';
-import { chartReference } from './chartReference';
+import { chartDataView } from './chartDataView';
+import { DataActions } from '../../ui/DataView';
+import { dataReference } from './chartReference';
 import type { Source } from './ContentBlock';
 
 function useContentChart({ spec: value, host, reference, ...source }: Source & { spec: unknown }) {
   const element = useRef<HTMLDivElement>(null);
-  const rows = useRef<Record<string, unknown>[]>([]);
+  const [ready, setReady] = useState(false);
   const view = useRef<ChartView>({ index: 0, zoom: [0, 100], hidden: [] });
   const [error, setError] = useState('');
   useEffect(() => {
     const target = element.current;
     if (!target) return;
     let current = true;
+    setReady(false);
     setError('');
     const chart = echarts.init(target, undefined, { renderer: 'svg' });
-    let disconnect: (() => void) | undefined;
     let prepared: echarts.EChartsOption | undefined;
     const reflow = chartReflow(chart, target);
     const appearance = () => {
@@ -35,7 +36,6 @@ function useContentChart({ spec: value, host, reference, ...source }: Source & {
       const content = await loadChartContent({ spec: value, host, reference, value: source.value });
       if (!current) return;
       prepared = content.option;
-      rows.current = content.rows;
       appearance();
       connectChartView(
         chart,
@@ -43,42 +43,26 @@ function useContentChart({ spec: value, host, reference, ...source }: Source & {
         `${reference.id}:${reference.version}:${source.value}`,
         Math.max(1, content.rows.length),
       );
-      const heading = chartHeading(content.option);
-      disconnect = connectChartSelection(
-        chart,
-        content.rows.length,
-        () => view.current.index,
-        (index) => {
-          view.current.index = index;
-          host.reference(
-            chartReference(
-              { ...reference, title: heading?.text || source.title || '研究图表' },
-              source.value,
-              rows.current,
-              view.current,
-            ),
-          );
-        },
-      );
+      setReady(true);
     })().catch((reason: unknown) => {
       if (current) setError(String(reason));
     });
     window.addEventListener('research-appearance', appearance);
     return () => {
       current = false;
-      disconnect?.();
       observer.disconnect();
       chart.dispose();
       window.removeEventListener('research-appearance', appearance);
     };
   }, [value, host, reference, source.value, source.title]);
-  return { element, error };
+  return { element, error, ready, view };
 }
 
 export function ContentChart(props: Source & { spec: unknown }) {
-  const { element, error } = useContentChart(props);
-  const spec = (props.spec ?? {}) as { option?: echarts.EChartsOption };
+  const { element, error, ready, view } = useContentChart(props);
+  const spec = props.spec as { option?: echarts.EChartsOption };
   const heading = chartHeading(spec.option ?? (spec as echarts.EChartsOption));
+  const label = heading?.text || '研究图表';
   return (
     <div className="content-chart chart-block">
       {error && <p role="alert">图表未能显示：{error}</p>}
@@ -89,14 +73,29 @@ export function ContentChart(props: Source & { spec: unknown }) {
             {heading.subtext && <p>{heading.subtext}</p>}
           </div>
         )}
+        <DataActions
+          chart
+          disabled={!ready || !!error}
+          label={label}
+          read={() => chartDataView(element.current!)}
+          cite={(data) =>
+            props.host.reference(
+              dataReference(
+                { ...props.reference, title: heading?.text || props.title || '研究图表' },
+                'chart:' + (JSON.parse(props.value).src ?? props.locator ?? 'inline'),
+                data,
+                view.current,
+              ),
+            )
+          }
+        />
       </div>
       <div
         ref={element}
         className="content-chart-canvas chart-canvas"
         tabIndex={0}
-        role="button"
-        title="左右方向键选择数据点，回车引用"
-        aria-label={heading?.text || '交互研究图表'}
+        role="img"
+        aria-label={label}
       />
     </div>
   );

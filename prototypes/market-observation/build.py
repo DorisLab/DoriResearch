@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import date, timedelta
 from io import BytesIO
 from itertools import pairwise
+from math import isfinite
 from pathlib import Path
 from typing import Any, cast
 
@@ -279,6 +280,46 @@ def last_closes(rows: list[Row], code: str) -> tuple[Row, Row] | None:
     return pair[0], pair[1]
 
 
+PRICE_FIELDS = ("open", "high", "low", "close")
+
+
+def quote_point(day: date, records: list[Row]) -> Row:
+    closes = {r["close"] for r in records}
+    close = next(iter(closes)) if len(closes) == 1 else None
+    point = {"date": str(day), "close": close if close is not None and isfinite(close) else None}
+    bars = {tuple(r.get(field) for field in PRICE_FIELDS) for r in records}
+    if len(bars) != 1:
+        return point
+    opening, high, low, closing = next(iter(bars))
+    if opening is None or high is None or low is None or closing is None:
+        return point
+    if (
+        all(map(isfinite, (opening, high, low, closing)))
+        and low <= min(opening, closing) <= max(opening, closing) <= high
+    ):
+        point.update(open=opening, high=high, low=low)
+    return point
+
+
+def quote_history(rows: list[Row], latest: Row) -> list[Row]:
+    """Keep each observed date, using only the series and unit of the displayed close."""
+    days: dict[date, list[Row]] = defaultdict(list)
+    for row in rows:
+        if row["instrument_code"] != latest["instrument_code"]:
+            continue
+        values = days[row["market_date"]]
+        if (
+            row["series_id"] == latest["series_id"]
+            and row["unit"] == latest["unit"]
+            and row["close"] is not None
+        ):
+            values.append(row)
+    return [
+        quote_point(day, days[day])
+        for day in sorted(d for d in days if d <= latest["market_date"])[-20:]
+    ]
+
+
 def quotes(snapshot: Snapshot, indices: list[Row]) -> list[Row]:
     rows = []
     for source, names in QUOTES.items():
@@ -289,12 +330,12 @@ def quotes(snapshot: Snapshot, indices: list[Row]) -> list[Row]:
                     "instrument_code": r["symbol"],
                     "unit": "point",
                     "series_id": r["symbol"],
-                    "close": r["close"],
+                    **{field: r[field] for field in PRICE_FIELDS},
                 }
                 for r in indices
             ]
         else:
-            cols = ["market_date", "instrument_code", "close", "quality", "unit", "series_id"]
+            cols = ["market_date", "instrument_code", *PRICE_FIELDS, "quality", "unit", "series_id"]
             data = [
                 r
                 for r in snapshot.read(source, cols, "market_date", snapshot.first)
@@ -325,6 +366,7 @@ def quotes(snapshot: Snapshot, indices: list[Row]) -> list[Row]:
                     "change": (price - previous) * 100 if bond else (price / previous - 1) * 100,
                     "deltaUnit": "bp" if bond else "%",
                     "source": source,
+                    "history": quote_history(data, new),
                 }
             )
     return rows
@@ -404,7 +446,9 @@ def build(snapshot: Snapshot) -> Row:
         CALENDAR, ["trade_date", "is_open", "exchange"], "trade_date", snapshot.first
     )
     days = sorted({r["trade_date"] for r in cal if r["is_open"] and r["exchange"] == "CN"})
-    indices = snapshot.read(INDEX, ["trade_date", "symbol", "close"], "trade_date", snapshot.first)
+    indices = snapshot.read(
+        INDEX, ["trade_date", "symbol", *PRICE_FIELDS], "trade_date", snapshot.first
+    )
     identities = sorted({CALENDAR, HOLDINGS, EQUITY, SECTORS, BARS, FLOW, *QUOTES})
     return {
         "edition": snapshot.edition["sequence"],

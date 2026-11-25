@@ -9,11 +9,18 @@ const { chromium } = createRequire(
 )("playwright");
 const pinned =
   "7068c01fcb7a24c8c9bc309f415758457f00bed0bf4995d0b221473d35e14d5d";
+const poolTitle = "国家队观察（汇金披露相关 ETF）";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 
 async function checkPool(page, snapshot, evidence) {
   const last = snapshot.flow.at(-1);
   const hero = page.locator(".mo-etf");
+  const plotText = hero.locator(".mo-flow-chart svg text");
+  await plotText.first().waitFor();
+  assert.equal(
+    await plotText.filter({ hasText: /^(估算净申赎|上证指数)$/ }).count(),
+    0,
+  );
   const direction =
     last.net == null
       ? "当日数据待齐"
@@ -23,15 +30,15 @@ async function checkPool(page, snapshot, evidence) {
           ? "整体净赎回"
           : "整体净申赎持平";
   assert.equal(await hero.locator(".mo-direction").innerText(), direction);
+  assert.equal(await hero.locator(".mo-readout time").innerText(), last.day);
   if (snapshot.digest === pinned && snapshot.cutoff === "2026-11-20") {
     assert.equal(await hero.locator(".mo-number").textContent(), "863.49亿元");
     assert.match(await hero.locator(".mo-change").innerText(), /14\.02%/);
     assert.equal(last.valid, 8);
     assert.equal(snapshot.funds["510230.SH"].at(-1).holders.length, 1);
     assert.equal(snapshot.funds["510500.SH"].at(-1).holders.length, 3);
-    assert.equal(snapshot.equity.pairs, 53);
     assert.equal(snapshot.industry.rows.length, 31);
-    assert.equal(snapshot.quotes.length, 8);
+    assert.equal(snapshot.quotes.length, 15);
   }
   assert.equal(
     await page
@@ -40,90 +47,348 @@ async function checkPool(page, snapshot, evidence) {
     0,
   );
   const initial = await hero.boundingBox();
-  const trigger = button(page, "份额明细");
+  const trigger = button(hero.locator(".mo-heading"), "查看明细");
   await trigger.click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "国家队观察明细" });
+  assert.ok(Math.abs((await dialog.boundingBox()).width - initial.width) <= 1);
   assert.equal(await dialog.locator("tbody tr").count(), 8);
+  const datePicker = button(dialog, "观察交易日");
+  const actions = button(dialog, "每日份额明细操作");
+  const center = ({ y, height }) => y + height / 2;
+  assert.ok(
+    Math.abs(
+      center(await datePicker.boundingBox()) -
+        center(await actions.boundingBox()),
+    ) <= 1,
+  );
   const day = snapshot.flow.at(-2).day;
-  await dialog.getByRole("combobox", { name: "观察交易日" }).click();
-  await page.getByRole("option", { name: day, exact: true }).click();
+  await datePicker.click();
+  const calendar = page.getByRole("dialog", { name: "交易日日历" });
+  assert.equal(
+    await button(calendar, last.day).getAttribute("aria-pressed"),
+    "true",
+  );
+  if (last.day === "2026-11-20") {
+    assert.equal(await button(calendar, "2026-11-21").isDisabled(), true);
+  }
+  await page.screenshot({
+    path: path.join(evidence, "trading-day-calendar.png"),
+  });
+  if (day.slice(0, 7) === last.day.slice(0, 7)) {
+    await button(calendar, last.day).press("ArrowLeft");
+    assert.ok(
+      await button(calendar, day).evaluate(
+        (el) => el === document.activeElement,
+      ),
+    );
+  }
+  await page.keyboard.press("Escape");
+  await calendar.waitFor({ state: "hidden" });
+  assert.ok(await dialog.isVisible());
+  await datePicker.click();
+  if (day.slice(0, 7) !== last.day.slice(0, 7))
+    await button(calendar, "上一个有数据的月份").click();
+  await button(calendar, day).click();
+  await calendar.waitFor({ state: "hidden" });
+  assert.equal(await datePicker.innerText(), day);
   const subtotal = await dialog.innerText();
   assert.match(subtotal, /7 只宽基/);
-  await button(dialog, "金融 ETF").click();
+  await dialog
+    .getByRole("link", { name: "金融 ETF", exact: true })
+    .press("Enter");
+  const history = page.getByRole("dialog", { name: "单只 ETF 份额" });
   assert.equal(
-    await dialog
+    await history
       .getByRole("combobox", { name: "观察基金" })
       .innerText()
       .then((t) => t.includes("金融 ETF")),
     true,
   );
-  assert.equal(await dialog.locator("tbody tr").count(), snapshot.flow.length);
-  await button(dialog, "返回份额明细").click();
-  assert.equal(
-    await dialog.getByRole("combobox", { name: "观察交易日" }).innerText(),
-    day,
-  );
+  assert.equal(await history.locator("tbody tr").count(), snapshot.flow.length);
+  const chart = history.getByRole("button", {
+    name: "每日基金份额变化及同期上证指数",
+  });
+  const highlighted = history.locator("tbody tr[aria-current=true]");
+  await chart.press("ArrowLeft");
+  await chart.press("Enter");
+  assert.equal(await highlighted.locator("td").first().innerText(), day);
+  if (snapshot.digest === pinned) {
+    const color = await chart.evaluate(() =>
+      getComputedStyle(document.documentElement)
+        .getPropertyValue("--success")
+        .trim(),
+    );
+    await chart.locator(`svg path[fill="${color}"]`).last().click();
+    assert.equal(await highlighted.locator("td").first().innerText(), last.day);
+  }
+  await page.screenshot({
+    path: path.join(evidence, "fund-history-selection.png"),
+  });
+  await button(history, "返回份额明细").click();
+  assert.equal(await datePicker.innerText(), day);
   await page.screenshot({ path: path.join(evidence, "daily-detail.png") });
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   await page.waitForFunction(
-    () => document.activeElement?.textContent === "份额明细",
+    () => document.activeElement?.textContent === "查看明细",
     null,
     { timeout: 2000 },
   );
   assert.deepEqual(await hero.boundingBox(), initial);
   assert.equal(await hero.locator(".mo-direction").innerText(), direction);
-  await button(page, "持仓披露").click();
-  await button(dialog, "A 股股东").click();
-  if (snapshot.equity.pairs)
-    assert(
-      (await dialog.innerText()).includes(snapshot.equity.stocks + " 只股票"),
-    );
-  await button(dialog, "关闭").click();
+  await trigger.click();
+  const shares = dialog.getByRole("tab", { name: "每日份额" });
+  const holdings = dialog.getByRole("tab", { name: "持仓披露" });
+  assert.equal(await shares.getAttribute("aria-selected"), "true");
+  const tabShape = (tab) =>
+    tab.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return [
+        parseFloat(css.paddingInlineStart),
+        parseFloat(css.paddingInlineEnd),
+        parseFloat(css.borderStartStartRadius),
+      ];
+    });
+  assert.ok((await tabShape(shares)).every((size) => size >= 8));
+  await holdings.hover();
+  assert.deepEqual(await tabShape(holdings), await tabShape(shares));
+  await shares.press("ArrowRight");
+  assert.equal(await holdings.getAttribute("aria-selected"), "true");
+  assert.equal(
+    await holdings.evaluate((tab) => tab === document.activeElement),
+    true,
+  );
+  assert.ok(
+    await dialog.getByRole("tabpanel", { name: "持仓披露" }).isVisible(),
+  );
+  const fundPicker = dialog.getByRole("combobox", { name: "披露基金" });
+  const reportActions = button(dialog, "持仓披露操作");
+  assert.ok(
+    Math.abs(
+      center(await fundPicker.boundingBox()) -
+        center(await reportActions.boundingBox()),
+    ) <= 1,
+  );
+  await fundPicker.click();
+  await page.getByRole("option", { name: /^上证 50 ETF/ }).click();
+  assert.match(await fundPicker.innerText(), /上证 50 ETF/);
+  await reportActions.click();
+  assert.ok(await page.getByRole("menuitem", { name: "复制数据" }).isVisible());
+  await page.keyboard.press("Escape");
+  const notes = dialog.getByRole("list");
+  assert.equal(await notes.getByRole("listitem").count(), 2);
+  assert.match(await notes.innerText(), /各报告期末上市份额/);
+  assert.equal(
+    await dialog.getByText("A 股股东披露", { exact: true }).count(),
+    0,
+  );
+  const close = button(dialog, "关闭");
+  const headerTop = (await close.boundingBox()).y;
+  const tabsTop = (await holdings.boundingBox()).y;
+  await notes.scrollIntoViewIfNeeded();
+  assert.equal((await close.boundingBox()).y, headerTop);
+  assert.equal((await holdings.boundingBox()).y, tabsTop);
+  await page.screenshot({ path: path.join(evidence, "holdings-detail.png") });
+  await reportActions.click();
+  await page.getByRole("menuitem", { name: "引用到对话" }).click();
+  await dialog.waitFor({ state: "hidden" });
+  assert.match(
+    await page.locator(".mo-ref").innerText(),
+    /上证 50 ETF.*持仓披露/,
+  );
+  await button(page, "移除引用").click();
 }
-async function checkMarkets(page, s) {
+async function checkMarkets(page, s, evidence) {
   const dialog = page.getByRole("dialog");
-  assert.equal(await page.locator(".mo-volbars i").count(), s.volume.length);
+  const carousel = page.getByRole("region", { name: "市场概览" });
+  await button(carousel, "第 1 组行情").click();
+  const turnover = button(carousel, "沪深北成交明细");
   const amount = s.volume.at(-1).amount.reduce((a, b) => a + b, 0);
   assert.equal(
-    await page.locator(".mo-value").textContent(),
-    amount.toLocaleString("zh-CN", {
+    await turnover.locator("strong").textContent(),
+    (amount >= 10_000 ? amount / 10_000 : amount).toLocaleString("zh-CN", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    }) + "亿元",
+    }) + (amount >= 10_000 ? "万亿元" : "亿元"),
   );
-  await button(page, "三市成交明细").click();
+  await turnover.hover();
+  const comparison = page.getByRole("tooltip", {
+    name: /亿元，较前 5 个交易日均值/,
+  });
+  await comparison.waitFor();
+  await turnover.click();
+  const plot = dialog.getByRole("img", { name: "沪深北分市场堆叠（亿元）" });
+  await plot
+    .locator("svg text")
+    .filter({ hasText: /^京市$/ })
+    .waitFor();
+  const chartLabels = await plot.locator("svg text").allTextContents();
+  assert.deepEqual(
+    chartLabels.filter((label) => /^(沪|深|京)市$/.test(label)),
+    ["沪市", "深市", "京市"],
+  );
+  await dialog.screenshot({ path: path.join(evidence, "turnover-stack.png") });
+  const bounds = await plot.boundingBox();
+  await plot.hover({ position: { x: bounds.width / 2, y: bounds.height / 2 } });
+  await plot.locator(".mo-quote-tooltip").waitFor();
+  const tip = plot.locator(".mo-quote-tooltip");
+  const labels = await tip.locator("dt").allTextContents();
+  assert.deepEqual(labels.slice(1), ["三市合计", "沪市", "深市", "京市"]);
+  const daily = s.volume.find((row) => row.day === labels[0]).amount;
+  assert.deepEqual(
+    (await tip.locator("dd").allTextContents()).slice(1),
+    [daily.reduce((a, b) => a + b, 0), ...daily].map((v) =>
+      v.toLocaleString("zh-CN", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }),
+    ),
+  );
+  assert.equal(await plot.locator("[title]").count(), 0);
   await button(dialog, "成交量").click();
+  await dialog.getByRole("img", { name: "沪深北分市场堆叠（万手）" }).waitFor();
   assert.equal(await dialog.locator("tbody tr").count(), s.volume.length);
   await button(dialog, "关闭").click();
-  assert.match(await page.locator(".mo-value").textContent(), /万手/);
-  await button(page, "全部行业明细").click();
-  await button(dialog, "5 日").click();
+  assert.match(await turnover.innerText(), /亿元/);
+  assert.equal(
+    await page
+      .getByRole("heading", { name: "沪深北成交", exact: true })
+      .count(),
+    0,
+  );
+  const panels = page.locator(".mo-sector-panel:visible");
+  assert.equal(await panels.count(), 3);
+  for (const [i, n] of [1, 5, 20].entries()) {
+    const actual = [...s.industry.rows].sort(
+      (a, b) => b.actual[n] - a.actual[n] || a.code.localeCompare(b.code),
+    );
+    const names = await panels
+      .nth(i)
+      .locator(".mo-ranks > div:not(.mo-rank-scale) > span:first-child")
+      .allTextContents();
+    const shown = [...actual.slice(0, 6), ...actual.slice(-3)];
+    assert.deepEqual(
+      names,
+      shown.map((row) => row.name),
+    );
+    assert.equal(
+      await panels.nth(i).locator(".mo-sector-heading > span").innerText(),
+      `${s.industry.start[n].slice(5)} 至 ${s.industry.end.slice(5)}`,
+    );
+    const colors = await panels
+      .nth(i)
+      .locator(".mo-rank-value")
+      .evaluateAll((cells) =>
+        cells.map((cell) => {
+          const style = getComputedStyle(cell);
+          const direction = cell.dataset.direction;
+          return [
+            direction,
+            style.color,
+            style
+              .getPropertyValue(
+                { up: "--danger", down: "--success", flat: "--muted" }[
+                  direction
+                ],
+              )
+              .trim(),
+          ];
+        }),
+      );
+    assert.deepEqual(
+      colors.map(([direction]) => direction),
+      shown.map((row) =>
+        row.actual[n] > 0 ? "up" : row.actual[n] < 0 ? "down" : "flat",
+      ),
+    );
+    for (const [, actual, expected] of colors) {
+      assert.equal(
+        actual,
+        await page.evaluate((color) => {
+          const span = document.createElement("span");
+          span.style.color = color;
+          document.body.append(span);
+          const result = getComputedStyle(span).color;
+          span.remove();
+          return result;
+        }, expected),
+      );
+    }
+  }
+  await page
+    .locator(".mo-sector-panels")
+    .screenshot({ path: path.join(evidence, "sector-ranking.png") });
+  await button(page.locator(".mo-heading"), "完整排名").click();
+  await button(dialog, "按 5 日排序").click();
+  assert.match(
+    await dialog.locator("th[aria-sort=descending]").innerText(),
+    /5 日/,
+  );
+  assert.equal(await dialog.locator("th").count(), 4);
   assert.equal(
     await dialog.locator("tbody tr").count(),
     s.industry.rows.length,
   );
+  await button(dialog, "相对沪深 300").click();
+  assert.match(await dialog.locator("th").nth(1).innerText(), /百分点/);
   await button(dialog, "行业明细操作").click();
   await page.getByRole("menuitem", { name: "引用到对话" }).click();
-  assert.match(await page.locator(".mo-ref").innerText(), /5 日/);
+  assert.match(await page.locator(".mo-ref").innerText(), /相对沪深 300/);
   await button(page, "移除引用").click();
-  const carousel = page.getByRole("region", { name: "市场概览" });
   assert.deepEqual(
     (await page.locator(".mo h2").allTextContents()).slice(0, 2),
-    ["市场概览", "国家队观察"],
+    ["市场概览", poolTitle],
   );
-  const seen = new Set();
-  for (let i = 0; i < Math.ceil(s.quotes.length / 4); i++) {
-    if (s.quotes.length > 4)
-      await button(carousel, "第 " + (i + 1) + " 组行情").click();
-    for (const name of await carousel
-      .locator(".mo-quote-label > span")
-      .allTextContents())
-      seen.add(name);
-  }
-  assert.deepEqual([...seen].sort(), s.quotes.map((q) => q.name).sort());
+  await checkQuoteGroups(carousel, s);
   assert.equal(await button(page, "全部行情").count(), 0);
   assert.equal(await dialog.count(), 0);
+}
+async function checkQuoteGroups(carousel, s) {
+  const groups = [
+    ["沪深北成交", "上证指数", "中证全指", "科创 50"],
+    ["创业板指", "恒生指数", "恒生科技", "日经 225"],
+    ["韩国 KOSPI", "标普 500", "纳斯达克综合", "费城半导体"],
+    ["人民币汇率", "黄金期货", "WTI 原油期货", "10 年期美债"],
+  ];
+  const fullNames = {
+    人民币汇率: "美元兑人民币 23:00 参考价",
+    "10 年期美债": "美国 10 年期国债收益率",
+  };
+  const heights = [];
+  for (const [i, names] of groups.entries()) {
+    await button(carousel, "第 " + (i + 1) + " 组行情").click();
+    heights.push((await carousel.boundingBox()).height);
+    assert.deepEqual(
+      await carousel.locator(".mo-quote-label > span").allTextContents(),
+      names,
+    );
+    for (const tile of await carousel.locator(".mo-quote").all()) {
+      const name = await tile.locator(".mo-quote-label > span").innerText();
+      if (
+        name === "沪深北成交" ||
+        s.quotes.some((q) => q.name === (fullNames[name] ?? name))
+      ) {
+        assert.ok(
+          await tile.locator(".mo-quote-value").evaluate((line) => {
+            const price = line.querySelector("strong").getBoundingClientRect();
+            const change = line
+              .querySelector(".mo-quote-change")
+              .getBoundingClientRect();
+            return (
+              price.left < change.left &&
+              Math.abs(price.bottom - change.bottom) < 4
+            );
+          }),
+        );
+      } else {
+        assert.match(await tile.innerText(), /暂无行情/);
+      }
+    }
+  }
+  assert.ok(
+    Math.max(...heights) - Math.min(...heights) < 1,
+    `轮播高度应保持一致，实际 ${heights}`,
+  );
 }
 async function checkDraft(page, s) {
   await button(page, "国家队观察操作").click();
@@ -197,12 +462,13 @@ async function checkQuoteHover(dialog, quote, fields) {
     labels.slice(1),
     fields.map(([label]) => label),
   );
+  const digits = quote.unit === "元/美元" ? 4 : 2;
   assert.deepEqual(await panel.locator("dd").allTextContents(), [
     quote.unit === "点" ? "" : quote.unit,
     ...fields.map(([, key]) =>
       point[key].toLocaleString("zh-CN", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
       }),
     ),
   ]);
@@ -315,10 +581,12 @@ async function checkCarousel(browser, file, evidence, s) {
   await page.clock.fastForward(8500);
   assert.equal(await row.innerText(), second);
   await checkQuoteSpacing(row, 4, 36);
-  await card.screenshot({ path: path.join(evidence, "quote-spacing.png") });
   await card.locator("h2").hover();
   await page.clock.fastForward(8500);
-  assert.equal(await row.innerText(), first);
+  assert.equal(
+    await button(card, "第 3 组行情").getAttribute("aria-current"),
+    "page",
+  );
   const dot = button(card, "第 2 组行情");
   await page.evaluate(() => {
     window.quoteTransitions = [];
@@ -328,6 +596,17 @@ async function checkCarousel(browser, file, evidence, s) {
   assert.equal(await dot.getAttribute("aria-current"), "page");
   assert.ok(await page.evaluate(() => window.quoteTransitions.length > 0));
   assert.deepEqual(await card.locator("h2").boundingBox(), heading);
+  await card.screenshot({ path: path.join(evidence, "quote-spacing.png") });
+  await page.clock.fastForward(8500);
+  assert.equal(
+    await button(card, "第 3 组行情").getAttribute("aria-current"),
+    "page",
+  );
+  await page.clock.fastForward(8500);
+  assert.equal(
+    await button(card, "第 4 组行情").getAttribute("aria-current"),
+    "page",
+  );
   await page.clock.fastForward(8500);
   assert.equal(await row.innerText(), first);
   const trigger = button(card, "上证指数走势");
@@ -393,8 +672,11 @@ async function checkCarousel(browser, file, evidence, s) {
     () => document.activeElement?.getAttribute("aria-label") === "上证指数走势",
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await button(card, "美国 10 年期国债走势").click();
-  const yieldChart = page.getByRole("dialog", { name: "美国 10 年期国债走势" });
+  await button(card, "第 4 组行情").click();
+  await button(card, "美国 10 年期国债收益率走势").click();
+  const yieldChart = page.getByRole("dialog", {
+    name: "美国 10 年期国债收益率走势",
+  });
   await yieldChart
     .getByRole("img", { name: "美国 10 年期国债收益率走势（%）" })
     .waitFor();
@@ -413,10 +695,23 @@ async function checkCarousel(browser, file, evidence, s) {
   assert.equal(await page.evaluate(() => window.quoteTransitions.length), 0);
   await page.clock.fastForward(8500);
   assert.equal(await row.innerText(), second);
+  await button(card, "第 3 组行情").click();
   await button(card, "纳斯达克综合走势").click();
   await page.getByRole("img", { name: /纳斯达克综合收盘走势/ }).waitFor();
   await checkTrendLayout(page.getByRole("dialog"));
   await button(page.getByRole("dialog"), "关闭").click();
+  await button(card, "第 4 组行情").click();
+  const cny = s.quotes.find((q) => q.code === "usd_cny_cfets_2300");
+  const fx = button(card, "美元兑人民币 23:00 参考价走势");
+  assert.equal(await fx.locator("strong").textContent(), cny.price.toFixed(4));
+  await fx.click();
+  const fxDialog = page.getByRole("dialog", {
+    name: "美元兑人民币 23:00 参考价走势",
+  });
+  await checkTrendLayout(fxDialog);
+  await checkQuoteHover(fxDialog, cny, [["参考价", "close"]]);
+  await button(fxDialog, "关闭").click();
+  await button(card, "第 4 组行情").click();
   await button(card, "WTI 原油期货走势").click();
   const oil = page.getByRole("dialog", { name: "WTI 原油期货走势" });
   const wti = s.quotes.find((q) => q.code === "wti_oil");
@@ -433,6 +728,10 @@ async function checkCarousel(browser, file, evidence, s) {
   await checkQuoteHover(oil, wti, ohlc);
   await button(oil, "关闭").click();
   await checkQuoteSpacing(row, 2, 20);
+  await checkQuoteGroups(card, s);
+  await card.screenshot({
+    path: path.join(evidence, "quote-fourth-narrow.png"),
+  });
   await page.close();
 }
 async function checkHost(browser, html) {
@@ -455,7 +754,7 @@ async function checkHost(browser, html) {
     document.querySelector("iframe").srcdoc = body;
   }, embedded);
   const frame = page.frameLocator("iframe");
-  await frame.getByRole("heading", { name: "国家队观察" }).waitFor();
+  await frame.getByRole("heading", { name: poolTitle, exact: true }).waitFor();
   const applyFonts = (ui, content) =>
     page.evaluate(
       ([ui, content]) =>
@@ -509,7 +808,7 @@ async function checkHost(browser, html) {
       ".mo-etf time",
       ".mo-legend",
       ".mo-flow-chart svg text",
-      ".mo-value small",
+      ".mo-sector-heading span",
     ])
       assert.deepEqual(await face(frame.locator(selector)), uiFace, selector);
     for (const selector of [".mo-quote-change", ".mo-input-row input"])
@@ -574,6 +873,20 @@ async function checkStates(browser, html) {
     await page.locator(".mo-direction").waitFor();
     assert.equal(await page.locator(".mo-direction").innerText(), label);
     const delta = button(page, "上证指数走势").locator(".mo-quote-change");
+    for (const theme of ["light", "dark"]) {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.locator("html[data-theme=" + theme + "]").waitFor();
+      const readout = page.locator(".mo-readout");
+      const expected = await delta.evaluate((el) => getComputedStyle(el).color);
+      for (const key of [".mo-direction", ".mo-number"]) {
+        assert.equal(
+          await readout
+            .locator(key)
+            .evaluate((el) => getComputedStyle(el).color),
+          expected,
+        );
+      }
+    }
     assert.ok(
       await delta.evaluate(
         (el, token) => {
@@ -615,7 +928,7 @@ async function main() {
       if (/^https?:/.test(r.url())) network.push(r.url());
     });
     await page.goto(pathToFileURL(path.resolve(file)).href);
-    await page.getByRole("heading", { name: "国家队观察" }).waitFor();
+    await page.getByRole("heading", { name: poolTitle, exact: true }).waitFor();
     const s = await page
       .locator("#snapshot")
       .evaluate((el) => JSON.parse(el.textContent));
@@ -632,23 +945,57 @@ async function main() {
     assert.notEqual(light, dark);
     await page.screenshot({ path: path.join(evidence, "dark.png") });
     await checkPool(page, s, evidence);
-    await checkMarkets(page, s);
+    await checkMarkets(page, s, evidence);
     await checkDraft(page, s);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await page.locator(".mo-number").waitFor();
+    const periods = page.getByRole("group", { name: "行业比较区间" });
+    await button(periods, "20 日").click();
+    assert.equal(await page.locator(".mo-sector-panel:visible").count(), 1);
+    assert.equal(
+      await page.locator(".mo-sector-panel:visible").getAttribute("aria-label"),
+      "20 日行业排名",
+    );
+    assert.equal(
+      await page.locator(".mo-sector-panel:visible .mo-rank-value").count(),
+      9,
+    );
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
     await page.screenshot({ path: path.join(evidence, "narrow.png") });
-    await button(page, "份额明细").click();
+    const carousel = page.getByRole("region", { name: "市场概览" });
+    await button(carousel, "第 1 组行情").click();
+    await button(carousel, "沪深北成交明细").click();
+    const turnover = page.getByRole("dialog", { name: "沪深北成交明细" });
+    await turnover
+      .locator(".mo-turnover-chart svg text")
+      .filter({ hasText: /^京市$/ })
+      .waitFor();
+    assert.ok(
+      await turnover.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+    await turnover.screenshot({
+      path: path.join(evidence, "turnover-narrow.png"),
+    });
+    await button(turnover, "关闭").click();
+    await button(page, "查看明细").click();
     assert(
       await page
         .getByRole("dialog")
         .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
     );
+    await page.getByRole("tab", { name: "持仓披露" }).click();
+    const holdings = page.getByRole("tabpanel", { name: "持仓披露" });
+    assert.ok(
+      await holdings
+        .locator(".data-block")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+    await page.screenshot({ path: path.join(evidence, "holdings-narrow.png") });
     assert.deepEqual(errors, []);
     assert.deepEqual(network, []);
     const html = await fs.readFile(file, "utf8");

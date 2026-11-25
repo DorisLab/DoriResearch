@@ -5,9 +5,9 @@ import { GridComponent, TooltipComponent } from 'echarts/components';
 import { SVGRenderer } from 'echarts/renderers';
 import { chartAppearance } from '../components/chartAppearance';
 import { DataActions } from '../../ui/DataView';
-import { ObservationDialog, Segments } from './Controls';
+import { ObservationDialog, observeChartAppearance, Segments } from './Controls';
 import type { Ask } from './EtfCard';
-import { fmt, type Snapshot } from './data';
+import { fmt, quotePriceDigits, type Snapshot } from './data';
 import { marketCite } from './marketDataView';
 import {
   quoteSeries,
@@ -24,7 +24,8 @@ function TrendChart({ points, quote }: { points: Quote['history']; quote: Quote 
   const canvas = useRef<HTMLDivElement>(null);
   const kind = trendKind(quote, points);
   const unit = quote.unit === '点' ? '' : quote.unit;
-  const reading = kind === 'yield' ? '收益率' : '收盘';
+  const digits = quotePriceDigits(quote.unit);
+  const reading = trendFields(kind).at(-1)!.label;
   useEffect(() => {
     const node = canvas.current!;
     const chart = init(node, undefined, { renderer: 'svg' });
@@ -41,7 +42,7 @@ function TrendChart({ points, quote }: { points: Quote['history']; quote: Quote 
           confine: true,
           formatter: (items: { dataIndex: number }[]) => {
             const point = points[items[0]?.dataIndex];
-            return point ? quoteTooltip(kind, point, unit) : '';
+            return point ? quoteTooltip(kind, point, unit, digits) : '';
           },
         },
         xAxis: {
@@ -61,30 +62,17 @@ function TrendChart({ points, quote }: { points: Quote['history']; quote: Quote 
         series: [{ name: quote.name, ...quoteSeries(kind, points, getComputedStyle(node)) }],
       });
     };
-    draw();
-    const size = new ResizeObserver(() => {
-      chart.resize();
-      draw();
-    });
-    size.observe(node);
-    const appearance = new MutationObserver(draw);
-    appearance.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-theme', 'style'],
-    });
-    return () => {
-      size.disconnect();
-      appearance.disconnect();
-      chart.dispose();
-    };
-  }, [points, quote, kind, unit]);
+    return observeChartAppearance(node, chart, draw);
+  }, [points, quote, kind, unit, digits]);
   return (
     <div
       ref={canvas}
       className="mo-trend-line"
       role="img"
-      aria-label={quote.name + trendLabels[kind] + (unit ? '（' + unit + '）' : '')}
-      aria-description={`${quote.date}，${reading} ${fmt(quote.price)}${unit}`}
+      aria-label={
+        quote.name.replace(/收益率$/, '') + trendLabels[kind] + (unit ? '（' + unit + '）' : '')
+      }
+      aria-description={`${quote.date}，${reading} ${fmt(quote.price, digits)}${unit}`}
     />
   );
 }
@@ -121,7 +109,10 @@ export function QuoteTrend({
           disabled={!points.length}
           read={() => ({
             columns: ['交易日', ...fields.map(({ label }) => label + '（' + quote.unit + '）')],
-            rows: points.map((p) => [p.date, ...fields.map(({ key }) => fmt(p[key]))]),
+            rows: points.map((p) => [
+              p.date,
+              ...fields.map(({ key }) => fmt(p[key], quotePriceDigits(quote.unit))),
+            ]),
             context: quote.name + ' · ' + range,
           })}
           cite={(view) => {

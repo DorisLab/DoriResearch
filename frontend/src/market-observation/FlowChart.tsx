@@ -53,6 +53,7 @@ function flowOption(days: Day[], fund: string, compact: boolean) {
   const theme = chartAppearance(compact);
   return {
     ...theme,
+    legend: { show: false },
     dataZoom: [],
     animation: false,
     grid: { left: 4, right: 4, top: 10, bottom: 0, containLabel: true },
@@ -79,7 +80,7 @@ function flowOption(days: Day[], fund: string, compact: boolean) {
         barMaxWidth: 18,
         data: amount.map((v) => ({
           value: v,
-          itemStyle: { color: color(v != null && v < 0 ? '--success' : '--danger') },
+          itemStyle: { color: color(!v ? '--muted' : v > 0 ? '--danger' : '--success') },
         })),
       },
       {
@@ -144,7 +145,11 @@ export function FlowChart({
       className="mo-flow-chart"
       role="button"
       tabIndex={0}
-      aria-description="左右方向键选择交易日，回车查看份额明细"
+      aria-description={
+        fund === 'pool'
+          ? '左右方向键选择交易日，回车查看份额明细'
+          : '左右方向键选择交易日，回车定位到表格同日记录'
+      }
       aria-label={(fund === 'pool' ? '每日估算净申赎' : '每日基金份额变化') + '及同期上证指数'}
       ref={node}
     />

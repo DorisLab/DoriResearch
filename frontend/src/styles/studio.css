@@ -132,40 +132,6 @@
 .studio-run-table .run-metric {
   text-align: right;
 }
-.studio-sections {
-  display: flex;
-  max-width: 100%;
-  gap: 2px;
-}
-.studio-sections button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: var(--button-padding-block, 4px) var(--button-padding-inline, 8px);
-  line-height: var(--button-line-height, 1.5);
-  border: 0;
-  border-radius: var(--radius-control, 8px);
-  color: var(--muted);
-}
-.studio-sections button:hover {
-  color: var(--text, #24282c);
-  background: var(--hover, #00000008);
-}
-.studio-sections button[aria-current] {
-  color: var(--text, #24282c);
-  background: var(--control, #f0f0f0);
-}
-.studio-sections button[aria-current]:hover {
-  background: var(--control-hover, #e8e8e8);
-}
-.studio-sections button:active {
-  background: var(--pressed, #00000018);
-}
-.studio-sections button:focus-visible {
-  outline: 2px solid var(--focus, #80602f);
-  outline-offset: 2px;
-}
 @media (max-width: 600px) {
   .study-card {
     gap: 16px;

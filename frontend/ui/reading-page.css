@@ -53,30 +53,8 @@
     padding: 24px 16px 40px;
   }
 }
-.reading-header .studio-sections {
+.reading-header > .reading-tabs {
   margin-top: 20px;
-  gap: 18px;
-  border-bottom: 1px solid var(--line);
-}
-.reading-header .studio-sections button {
-  position: relative;
-  padding: 6px 3px 10px;
-  border-radius: 0;
-  font-size: 1.05em;
-}
-.reading-header .studio-sections button[aria-current] {
-  color: var(--text);
-  font-weight: 600;
-  background: transparent;
-}
-.reading-header .studio-sections button[aria-current]::after {
-  content: '';
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--accent);
 }
 .report-toolbar .report-actions {
   display: flex;

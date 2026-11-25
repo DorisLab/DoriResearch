@@ -29,18 +29,14 @@ export interface Snapshot {
   broad: string[];
   flow: Day[];
   funds: Record<string, Report[]>;
-  equity: Partial<{
-    start: string;
-    end: string;
-    pairs: number;
-    stocks: number;
-    entities: number;
-    flat: number;
-    ann: string;
-  }>;
   volume: { day: string; n: number; amount: number[]; volume: number[] }[];
   industry: {
-    rows: { name: string; code: string; excess: Record<string, number> }[];
+    rows: {
+      name: string;
+      code: string;
+      actual: Record<string, number>;
+      excess: Partial<Record<string, number>>;
+    }[];
     start: Record<string, string>;
     end: string;
   };
@@ -74,7 +70,6 @@ export const ids = {
   sw: 'raw/market/sw_index_daily',
   volume: 'raw/market/bars_1d_equity',
   reports: 'curated/state_team/etf_disclosed_holding_snapshot',
-  stock: 'curated/state_team/equity_disclosed_holding_snapshot',
 };
 export const fmt = (n: number | null | undefined, digits = 2) =>
   n == null
@@ -82,6 +77,12 @@ export const fmt = (n: number | null | undefined, digits = 2) =>
     : n.toLocaleString('zh-CN', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 export const signed = (n: number | null | undefined, digits = 2) =>
   n == null ? '—' : (n > 0 ? '+' : '') + fmt(n, digits);
+export const quotePriceDigits = (unit: string) => (unit === '元/美元' ? 4 : 2);
+export const changeDirection = (value: number | undefined) => {
+  if (value === undefined || value === 0) return 'flat';
+  return value > 0 ? 'up' : 'down';
+};
+export const turnoverTitle = '沪深北成交';
 export const yi = (n: number | null | undefined) => (n == null ? null : n / 1e8);
 export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 export const md = (s: string) => s.slice(5).replace('-', '/');

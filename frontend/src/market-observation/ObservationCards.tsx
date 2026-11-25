@@ -1,8 +1,8 @@
-import { ChartLine } from '@phosphor-icons/react/dist/csr/ChartLine';
+import { Binoculars } from '@phosphor-icons/react/dist/csr/Binoculars';
 import { ReadingHeader, ReadingPage } from '../../ui/ReadingPage';
 import { QuoteCarousel } from './QuoteCarousel';
 import { EtfCard, type Ask } from './EtfCard';
-import { SectorCard, TurnoverCard } from './MarketCards';
+import { SectorCard } from './MarketCards';
 import type { Snapshot } from './data';
 import './market.css';
 export function ObservationCards({
@@ -16,13 +16,10 @@ export function ObservationCards({
 }) {
   return (
     <ReadingPage className="mo">
-      <ReadingHeader title="市场观察" icon={<ChartLine />} />
+      <ReadingHeader title="市场观察" icon={<Binoculars weight="light" aria-hidden="true" />} />
       <QuoteCarousel s={s} ask={ask} active={active} />
       <EtfCard s={s} ask={ask} />
-      <div className="mo-pair">
-        <TurnoverCard s={s} ask={ask} />
-        <SectorCard s={s} ask={ask} />
-      </div>
+      <SectorCard s={s} ask={ask} />
     </ReadingPage>
   );
 }

@@ -2,38 +2,32 @@ import { TableBlock } from '../../ui/DataView';
 import { flowSources, marketCite } from './marketDataView';
 import { useState } from 'react';
 import { SelectField } from '../../ui/SelectField';
-import { fmt, ids, names, reference, signed, yi, type Snapshot } from './data';
+import { fmt, ids, names, signed, yi, type Snapshot } from './data';
 import type { Ask } from './EtfCard';
-import { Segments } from './Controls';
+import { TradingDayPicker } from './TradingDayPicker';
+
 interface DayDetailProps {
   ask: Ask;
   s: Snapshot;
   day: string;
   setDay: (v: string) => void;
+  historyId: string;
   pick: (v: string) => void;
 }
-export function FlowDetail({ s, day, setDay, pick, ask }: DayDetailProps) {
+export function FlowDetail({ s, day, setDay, historyId, pick, ask }: DayDetailProps) {
   const d = s.flow.find((p) => p.day === day)!;
   return (
-    <>
-      <div className="mo-tools">
-        <SelectField
-          menuClassName="mo-select-menu"
-          label="观察交易日"
-          value={day}
-          onChange={setDay}
-          options={[...s.flow].reverse().map((r) => ({ value: r.day, label: r.day }))}
-        />
-      </div>
+    <div className="mo-etf-detail">
       <TableBlock
         label="每日份额明细"
         context={day}
+        tools={<TradingDayPicker days={s.flow.map((r) => r.day)} value={day} onChange={setDay} />}
         cite={marketCite(s, ask, '观察池份额明细 · ' + day, flowSources)}
       >
         <table>
           <thead>
             <tr>
-              <th>基金（{day}）</th>
+              <th>基金</th>
               <th>
                 份额增减
                 <br />
@@ -53,10 +47,18 @@ export function FlowDetail({ s, day, setDay, pick, ask }: DayDetailProps) {
               return (
                 <tr key={code}>
                   <td>
-                    <button className="text-link" onClick={() => pick(code)}>
-                      {names[code]}
-                    </button>
-                    <small>{code}</small>
+                    <div className="mo-fund-cell">
+                      <a
+                        href={'#' + historyId + '-' + code}
+                        onClick={(event) => {
+                          event.preventDefault();
+                          pick(code);
+                        }}
+                      >
+                        {names[code]}
+                      </a>
+                      <small>{code}</small>
+                    </div>
                   </td>
                   <td>{signed(yi(r?.change))}</td>
                   <td>{r?.pct != null ? signed(r.pct) + '%' : '—'}</td>
@@ -73,34 +75,43 @@ export function FlowDetail({ s, day, setDay, pick, ask }: DayDetailProps) {
           </tfoot>
         </table>
       </TableBlock>
-      <p>
-        观察池共 8 只，完整净额覆盖 {d.valid}/8 只。7 只宽基 ETF 的估算净额小计为{' '}
-        {s.broad.every((k) => d.members[k]?.amount != null)
-          ? signed(yi(s.broad.reduce((a, k) => a + d.members[k]!.amount!, 0))) + ' 亿元'
-          : '待齐'}
-        ，另含金融 ETF。
-      </p>
-      <p>
-        单只基金按上一交易日总份额计算增幅。整体净额为各基金可比份额变化按当日原始价格估算的金额之和；整体占比的分母为{' '}
-        {d.previous} 各基金总份额乘收盘价的合计（{fmt(yi(d.previousValue))}{' '}
-        亿元）。这些申赎涵盖基金全体投资者，主体身份仅见定期披露。
-      </p>
-      <p>横线表示缺少可比数据。图中灰线为同日上证指数收盘点位。</p>
-    </>
+      <ul className="mo-detail-notes">
+        <li>
+          观察池共 8 只，完整净额覆盖 {d.valid}/8 只。7 只宽基 ETF 的估算净额小计为{' '}
+          {s.broad.every((k) => d.members[k]?.amount != null)
+            ? signed(yi(s.broad.reduce((a, k) => a + d.members[k]!.amount!, 0))) + ' 亿元'
+            : '待齐'}
+          ，另含金融 ETF。
+        </li>
+        <li>
+          单只基金按上一交易日总份额计算增幅。整体净额为各基金可比份额变化按当日原始价格估算的金额之和；整体占比的分母为{' '}
+          {d.previous} 各基金总份额乘收盘价的合计（{fmt(yi(d.previousValue))}{' '}
+          亿元）。这些申赎涵盖基金全体投资者，主体身份仅见定期披露。
+        </li>
+        <li>横线表示缺少可比数据。图中灰线为同日上证指数收盘点位。</li>
+      </ul>
+    </div>
   );
 }
 function HolderRows({ rows }: { rows: Snapshot['funds'][string] }) {
   return (
-    <table>
+    <table className="mo-holdings-table">
       <thead>
         <tr>
-          <th>报告期 / 公告日</th>
+          <th>
+            <span>报告期</span> / <span>公告日</span>
+          </th>
           <th>具名持有人</th>
           <th>亿份</th>
           <th>占比</th>
         </tr>
       </thead>
       <tbody>
+        {!rows.length && (
+          <tr>
+            <td colSpan={4}>暂无该基金的持仓披露。</td>
+          </tr>
+        )}
         {[...rows].reverse().flatMap((r) =>
           r.holders.map((h) => (
             <tr key={r.period + h.id}>
@@ -119,62 +130,38 @@ function HolderRows({ rows }: { rows: Snapshot['funds'][string] }) {
   );
 }
 export function Holdings({ s, initial, ask }: { s: Snapshot; initial: string; ask: Ask }) {
-  const [code, choose] = useState(initial === 'pool' ? s.broad[0] : initial),
-    [tab, setTab] = useState('ETF 报告');
-  const rows = s.funds[code] ?? [],
-    e = s.equity;
+  const [code, choose] = useState(initial);
+  const rows = s.funds[code] ?? [];
+  const name = names[code] ?? code;
+  const funds = [...new Set([initial, ...Object.keys(s.funds)])].map((value) => ({
+    value,
+    label: names[value] ?? value,
+    caption: value,
+  }));
   return (
-    <>
-      <div className="mo-tools">
-        <Segments
-          label="披露范围"
-          values={['ETF 报告', 'A 股股东']}
-          selected={tab}
-          change={setTab}
-        />
-        {tab === 'ETF 报告' && (
+    <div className="mo-etf-detail">
+      <TableBlock
+        label="持仓披露"
+        context={name + ' · ' + code}
+        cite={marketCite(s, ask, name + '持仓披露', [ids.reports])}
+        tools={
           <SelectField
             menuClassName="mo-select-menu"
             label="披露基金"
             value={code}
             onChange={choose}
-            options={Object.keys(s.funds).map((k) => ({ value: k, label: names[k] ?? k }))}
+            options={funds}
           />
-        )}
-      </div>
-      {tab === 'ETF 报告' ? (
-        <>
-          <TableBlock
-            label="持仓披露"
-            context={names[code] + ' · ' + code}
-            cite={marketCite(s, ask, names[code] + '持仓披露', [ids.reports])}
-          >
-            <HolderRows rows={rows} />
-          </TableBlock>
-          <p>报告期末的具名持仓。两次披露之间的主体交易未知。</p>
-        </>
-      ) : e.pairs ? (
-        <>
-          <p>
-            {e.start} 至 {e.end}，{e.stocks} 只股票有两期可比记录。{e.pairs} 对记录中，{e.flat}{' '}
-            对期末持股数相同。
-          </p>
-          <p>按股票、主体、披露原名和股东口径匹配。本期最晚公告日为 {e.ann}。</p>
-          <button
-            className="text-link"
-            onClick={() =>
-              ask(
-                '哪些股票在两期报告中的持股数发生了变化？',
-                reference(s, 'A 股国家队持股披露 · ' + e.end, e, [ids.stock]),
-              )
-            }
-          >
-            引用两期对比提问 ↗
-          </button>
-        </>
-      ) : (
-        <p>暂无两期可比披露。</p>
+        }
+      >
+        <HolderRows rows={rows} />
+      </TableBlock>
+      {rows.length > 0 && (
+        <ul className="mo-detail-notes">
+          <li>表中为基金报告列明的具名期末持仓，占比按各报告期末上市份额计算。</li>
+          <li>两次披露之间的主体交易未知。</li>
+        </ul>
       )}
-    </>
+    </div>
   );
 }

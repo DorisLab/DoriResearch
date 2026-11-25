@@ -1,13 +1,18 @@
-import { useState } from 'react';
+import { useCallback, useId, useRef, useState, type RefObject } from 'react';
 import { DataActions, TableBlock } from '../../ui/DataView';
+import { ReadingTabPanel, ReadingTabs } from '../../ui/ReadingTabs';
 import { flowSources, flowView, marketCite } from './marketDataView';
 import { SelectField } from '../../ui/SelectField';
 import { FlowChart } from './FlowChart';
 import { FlowDetail, Holdings } from './Detail';
-import { ObservationDialog } from './Controls';
+import { ObservationDialog, ObservationHeader } from './Controls';
+import { TextButton } from '../../ui/TextButton';
 import { fmt, names, signed, yi, type Ref, type Snapshot } from './data';
 export type Ask = (question: string, ref: Ref) => void;
-const poolLabel = '汇金披露相关 ETF';
+const detailTabs = [
+  { id: '每日份额', label: '每日份额' },
+  { id: '持仓披露', label: '持仓披露' },
+] as const;
 function Legend({ pool }: { pool: boolean }) {
   return (
     <div className="mo-legend">
@@ -24,20 +29,22 @@ function Legend({ pool }: { pool: boolean }) {
 }
 function PoolReadout({ latest }: { latest: Snapshot['flow'][number] }) {
   const direction =
-    latest.net === null
-      ? '当日数据待齐'
-      : latest.net > 0
-        ? '整体净申购'
-        : latest.net < 0
-          ? '整体净赎回'
-          : '整体净申赎持平';
+    latest.net === null ? 'pending' : latest.net > 0 ? 'up' : latest.net < 0 ? 'down' : 'flat';
+  const labels = {
+    up: '整体净申购',
+    down: '整体净赎回',
+    flat: '整体净申赎持平',
+    pending: '当日数据待齐',
+  };
   return (
-    <div className="mo-readout">
-      <div className="mo-caption">{poolLabel} · 8 只 · 估算</div>
-      <div className="mo-direction">{direction}</div>
-      <div className="mo-number" data-testid="flow-number">
-        {fmt(latest.net === null ? null : Math.abs(latest.net) / 1e8)}
-        <small>亿元</small>
+    <div className="mo-readout" data-direction={direction}>
+      <time dateTime={latest.day}>{latest.day}</time>
+      <div className="mo-readout-value">
+        <div className="mo-direction">{labels[direction]}</div>
+        <div className="mo-number" data-testid="flow-number">
+          {fmt(latest.net === null ? null : Math.abs(latest.net) / 1e8)}
+          <small>亿元</small>
+        </div>
       </div>
       <div className="mo-change">
         {latest.net === null
@@ -49,23 +56,74 @@ function PoolReadout({ latest }: { latest: Snapshot['flow'][number] }) {
     </div>
   );
 }
+function FundHistoryTable({
+  days,
+  fund,
+  selectedDay,
+  table,
+}: {
+  days: Snapshot['flow'];
+  fund: string;
+  selectedDay?: string;
+  table: RefObject<HTMLTableElement | null>;
+}) {
+  return (
+    <div className="mo-table-scroll">
+      <table className="mo-fund-history-table" ref={table}>
+        <thead>
+          <tr>
+            {['交易日', '总份额（亿份）', '增减（亿份）', '日增幅'].map((l) => (
+              <th key={l}>{l}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {[...days].reverse().map((d) => (
+            <tr
+              key={d.day}
+              data-trading-day={d.day}
+              aria-current={d.day === selectedDay || undefined}
+            >
+              <td>{d.day}</td>
+              <td>{fmt(yi(d.members[fund]?.shares))}</td>
+              <td>{signed(yi(d.members[fund]?.change))}</td>
+              <td>{d.members[fund]?.pct != null ? signed(d.members[fund]!.pct) + '%' : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
 function FundHistory({
   s,
   fund,
   choose,
   ask,
-  onDay,
-  day,
+  back,
+  id,
 }: {
   s: Snapshot;
   fund: string;
   ask: Ask;
   choose: (fund: string) => void;
-  onDay: (day: string) => void;
-  day: string;
+  back: () => void;
+  id: string;
 }) {
+  const focusHistory = useCallback((el: HTMLDivElement | null) => {
+    el?.focus({ preventScroll: true });
+  }, []);
+  const table = useRef<HTMLTableElement>(null);
+  const [selectedDay, setSelectedDay] = useState<string>();
+
+  function revealDay(day: string) {
+    setSelectedDay(day);
+    table.current
+      ?.querySelector(`[data-trading-day="${day}"]`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
   return (
-    <>
+    <div id={id} tabIndex={-1} ref={focusHistory}>
       <div className="mo-tools">
         <SelectField
           menuClassName="mo-select-menu"
@@ -78,9 +136,7 @@ function FundHistory({
             caption: value,
           }))}
         />
-        <button className="text-link" onClick={() => onDay(day)}>
-          返回份额明细
-        </button>
+        <TextButton onClick={back}>返回份额明细</TextButton>
       </div>
       <div className="data-toolbar">
         <Legend pool={false} />
@@ -97,45 +153,41 @@ function FundHistory({
           )}
         />
       </div>
-      <FlowChart days={s.flow} fund={fund} onDay={onDay} />
+      <FlowChart days={s.flow} fund={fund} onDay={revealDay} />
       <TableBlock
         label="基金份额明细"
         context={names[fund] + ' · ' + fund}
         cite={marketCite(s, ask, names[fund] + '份额明细', flowSources)}
       >
-        <div className="mo-table-scroll">
-          <table>
-            <thead>
-              <tr>
-                {['交易日', '总份额（亿份）', '增减（亿份）', '日增幅'].map((l) => (
-                  <th key={l}>{l}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {[...s.flow].reverse().map((d) => (
-                <tr key={d.day}>
-                  <td>{d.day}</td>
-                  <td>{fmt(yi(d.members[fund]?.shares))}</td>
-                  <td>{signed(yi(d.members[fund]?.change))}</td>
-                  <td>{d.members[fund]?.pct != null ? signed(d.members[fund]!.pct) + '%' : '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <FundHistoryTable days={s.flow} fund={fund} selectedDay={selectedDay} table={table} />
       </TableBlock>
-    </>
+    </div>
+  );
+}
+function PoolHeader({ s, ask, open }: { s: Snapshot; ask: Ask; open: () => void }) {
+  const day = s.flow.at(-1)!.day;
+  return (
+    <ObservationHeader title="国家队观察（汇金披露相关 ETF）" action="查看明细" open={open}>
+      <DataActions
+        chart
+        label="国家队观察"
+        read={() => flowView(s, 'pool')}
+        cite={marketCite(s, ask, '国家队观察 · ' + day, flowSources, s.flow[0].day + ' 至 ' + day)}
+      />
+    </ObservationHeader>
   );
 }
 export function EtfCard({ s, ask }: { s: Snapshot; ask: Ask }) {
+  const card = useRef<HTMLElement>(null);
+  const historyId = useId();
+  const panelId = historyId + '-panel';
   const latest = s.flow.at(-1)!;
   const [fund, choose] = useState(s.broad[0]),
-    [modal, show] = useState(''),
+    [modal, show] = useState<'' | '每日份额' | '持仓披露' | '单只 ETF 份额'>(''),
     [day, setDay] = useState(latest.day);
   function openDay(d: string) {
     setDay(d);
-    show('每日份额明细');
+    show('每日份额');
   }
   const selectFund = (code: string) => {
     choose(code);
@@ -145,26 +197,10 @@ export function EtfCard({ s, ask }: { s: Snapshot; ask: Ask }) {
     show('');
     ask(q, ref);
   };
+  const tab = modal === '每日份额' || modal === '持仓披露' ? modal : null;
   return (
-    <section className="mo-card mo-etf">
-      <div className="mo-heading">
-        <h2>国家队观察</h2>
-        <div className="data-toolbar">
-          <time>{latest.day}</time>
-          <DataActions
-            chart
-            label="国家队观察"
-            read={() => flowView(s, 'pool')}
-            cite={marketCite(
-              s,
-              ask,
-              '国家队观察 · ' + latest.day,
-              flowSources,
-              s.flow[0].day + ' 至 ' + latest.day,
-            )}
-          />
-        </div>
-      </div>
+    <section ref={card} className="mo-card mo-etf">
+      <PoolHeader s={s} ask={ask} open={() => openDay(latest.day)} />
       <div className="mo-feature-body">
         <PoolReadout latest={latest} />
         <div className="mo-plot">
@@ -172,29 +208,48 @@ export function EtfCard({ s, ask }: { s: Snapshot; ask: Ask }) {
           <FlowChart days={s.flow} fund="pool" onDay={openDay} />
         </div>
       </div>
-      <div className="mo-card-foot">
-        <div>
-          <button className="text-link" onClick={() => openDay(latest.day)}>
-            份额明细
-          </button>
-          <button className="text-link" onClick={() => show('持仓披露')}>
-            持仓披露
-          </button>
-        </div>
-      </div>
-      <ObservationDialog title={modal || '每日份额明细'} open={!!modal} close={() => show('')}>
-        {modal === '每日份额明细' && (
-          <FlowDetail ask={citeDetail} s={s} day={day} setDay={setDay} pick={selectFund} />
+      <ObservationDialog
+        title={modal === '单只 ETF 份额' ? modal : '国家队观察明细'}
+        open={!!modal}
+        close={() => show('')}
+        widthOf={card}
+        navigation={
+          tab && (
+            <ReadingTabs
+              label="国家队观察明细"
+              panelId={panelId}
+              items={detailTabs}
+              value={tab}
+              onChange={show}
+            />
+          )
+        }
+        contentKey={modal}
+      >
+        {tab && (
+          <ReadingTabPanel id={panelId} value={tab}>
+            {tab === '每日份额' ? (
+              <FlowDetail
+                ask={citeDetail}
+                s={s}
+                day={day}
+                setDay={setDay}
+                historyId={historyId}
+                pick={selectFund}
+              />
+            ) : (
+              <Holdings s={s} initial={fund} ask={citeDetail} />
+            )}
+          </ReadingTabPanel>
         )}
-        {modal === '持仓披露' && <Holdings s={s} initial={fund} ask={citeDetail} />}
         {modal === '单只 ETF 份额' && (
           <FundHistory
+            id={historyId + '-' + fund}
             ask={citeDetail}
             s={s}
             fund={fund}
             choose={choose}
-            onDay={openDay}
-            day={day}
+            back={() => show('每日份额')}
           />
         )}
       </ObservationDialog>

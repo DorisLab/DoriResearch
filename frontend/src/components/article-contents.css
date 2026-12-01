@@ -1,0 +1,67 @@
+.article-outline {
+  display: none;
+}
+.outline-trigger {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 4px 8px;
+  color: var(--muted);
+}
+.outline-trigger svg {
+  width: 1em;
+  height: 1em;
+}
+.outline-menu {
+  max-height: min(65vh, var(--radix-dropdown-menu-content-available-height));
+  max-width: min(320px, 80vw);
+  overflow-y: auto;
+}
+.outline-menu [data-sub],
+.article-outline [data-sub] {
+  padding-inline-start: 18px;
+}
+:is(.outline-menu, .article-outline) [aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+@container reading-pane (min-width: 1460px) {
+  .outline-trigger {
+    display: none;
+  }
+  .article-outline {
+    display: block;
+    position: absolute;
+    inset-block: 48px 0;
+    inset-inline-start: 100%;
+    width: 170px;
+  }
+  .article-outline nav {
+    position: sticky;
+    top: 24px;
+    display: grid;
+    gap: 3px;
+    overflow: auto;
+    max-height: calc(100vh - 64px - var(--reading-dock-clearance, 0px));
+    color: var(--muted);
+  }
+  .article-outline strong {
+    padding: 5px 8px;
+  }
+  .article-outline button {
+    text-align: start;
+    padding: 4px 8px;
+    line-height: 1.4;
+    color: inherit;
+    overflow-wrap: anywhere;
+  }
+  .article-outline button[aria-current] {
+    color: var(--accent);
+  }
+  .article-outline button:hover {
+    background: var(--hover);
+  }
+}
+#body > :is(h2, h3) {
+  scroll-margin-top: 22px;
+}

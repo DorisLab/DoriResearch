@@ -1,8 +1,9 @@
+import { ReadingHeader } from '../../ui/ReadingPage';
 import { ResearchIcon } from './ResearchIcon';
-import { ArrowUpRight, ChatCircleDots, DownloadSimple } from '@phosphor-icons/react';
+import { ArrowUpRight, DownloadSimple } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import { hostDownload } from './download';
-import { objectReference, type ResearchHost, type Target } from '../types';
+import { type ResearchHost, type Target } from '../types';
 import { PublicationMore } from '../../ui/PublicationMore';
 
 export function OpenLink({
@@ -24,42 +25,30 @@ export function OpenLink({
 export function PageHeader({
   target,
   host,
-  label,
+  tools,
   summary,
   metadata,
 }: {
   target: Target;
   host: ResearchHost;
-  label?: string;
+  tools?: ReactNode;
   summary?: string;
   metadata?: ReactNode;
 }) {
   return (
-    <header className="page-header">
-      {(label || host.publicationActions?.archived) && (
-        <div className="eyebrow">
-          {label}
-          {host.publicationActions?.archived && <span>已归档</span>}
-        </div>
-      )}
-      <div className="heading-row">
-        <h1>
-          <ResearchIcon kind={target.kind} />
-          {target.title}
-        </h1>
-      </div>
+    <ReadingHeader detail title={target.title} icon={<ResearchIcon kind={target.kind} />}>
       {summary && <p className="lede">{summary}</p>}
       <div className="report-toolbar">
-        <div className="report-metadata">{metadata}</div>
+        <div className="report-metadata">
+          {metadata}
+          {host.publicationActions?.archived && <span>已归档</span>}
+        </div>
         <div className="report-actions">
-          <button className="primary" onClick={() => host.reference(objectReference(target))}>
-            <ChatCircleDots />
-            继续讨论
-          </button>
+          {tools}
           {host.publicationActions && <PublicationMore {...host.publicationActions} />}
         </div>
       </div>
-    </header>
+    </ReadingHeader>
   );
 }
 export function Download({ path, children }: { path: string; children: ReactNode }) {

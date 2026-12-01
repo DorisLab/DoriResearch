@@ -1,9 +1,12 @@
+import { DataActions } from '../../ui/DataView';
+import { dataReference } from './chartReference';
 import { useEffect, useState } from 'react';
 import type { PublicationRef } from '../publicationContracts';
 import type { ResearchHost } from '../types';
 import { ContentChart } from './ContentChart';
 
 export type Source = {
+  locator?: string;
   title?: string;
   kind: string;
   value: string;
@@ -22,6 +25,8 @@ function validMetric(value: unknown): value is Metric {
   );
 }
 type TableData = {
+  context?: string;
+  order?: { sort: string; descending: boolean };
   columns: string[];
   rows: Record<string, unknown>[];
   total: number;
@@ -87,9 +92,13 @@ export function ContentBlock(source: Source) {
   return <ContentChart {...source} spec={value} />;
 }
 
-function DataTable({ path, reference, host }: Source & { path: string }) {
+function DataTable({ path, reference, host, title }: Source & { path: string }) {
   const state = useTable(path, reference, host);
   const { query, setQuery, setPage, sort, setSort, descending, setDescending, data, error } = state;
+  const format = (v: unknown) =>
+    typeof v === 'number'
+      ? v.toLocaleString(undefined, { maximumFractionDigits: 4 })
+      : String(v ?? '—');
   return (
     <section className="content-table" aria-label="研究数据">
       <div className="content-table-tools">
@@ -103,6 +112,20 @@ function DataTable({ path, reference, host }: Source & { path: string }) {
           }}
         />
         <span className="muted">{data ? `共 ${data.total} 行` : '正在读取…'}</span>
+        <DataActions
+          label="研究表格"
+          disabled={!data || !!error}
+          read={() => ({
+            context: data!.context,
+            columns: data!.columns,
+            rows: data!.rows.map((row) => data!.columns.map((column) => format(row[column]))),
+          })}
+          cite={(view) =>
+            host.reference(
+              dataReference({ ...reference, title: title || '研究表格' }, 'table:' + path, view),
+            )
+          }
+        />
       </div>
       {error ? (
         <p role="alert">{error}</p>
@@ -111,8 +134,9 @@ function DataTable({ path, reference, host }: Source & { path: string }) {
           <>
             <TableGrid
               data={data}
-              sort={sort}
-              descending={descending}
+              format={format}
+              sort={data.order?.sort ?? ''}
+              descending={!!data.order?.descending}
               onSort={(column) => {
                 setSort(column);
                 setDescending(sort === column && !descending);
@@ -155,7 +179,18 @@ function useTable(path: string, reference: PublicationRef, host: ResearchHost) {
       void host.request!<TableData>('table', { reference, path, query, page, sort, descending })
         .then((value) => {
           if (current) {
-            setData(value);
+            setData({
+              ...value,
+              order: { sort, descending },
+              context: [
+                path,
+                '第 ' + value.page + ' 页',
+                query && '筛选 ' + query,
+                sort && '按 ' + sort + (descending ? ' 降序' : ' 升序'),
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            });
             setError('');
           }
         })
@@ -176,11 +211,13 @@ function TableGrid({
   sort,
   descending,
   onSort,
+  format,
 }: {
   data: TableData;
   sort: string;
   descending: boolean;
   onSort: (column: string) => void;
+  format: (value: unknown) => string;
 }) {
   return (
     <div className="table-scroll" tabIndex={0}>
@@ -204,13 +241,7 @@ function TableGrid({
           {data.rows.map((row, index) => (
             <tr key={index}>
               {data.columns.map((column) => (
-                <td key={column}>
-                  {typeof row[column] === 'number'
-                    ? Number(row[column]).toLocaleString(undefined, {
-                        maximumFractionDigits: 4,
-                      })
-                    : String(row[column] ?? '—')}
-                </td>
+                <td key={column}>{format(row[column])}</td>
               ))}
             </tr>
           ))}

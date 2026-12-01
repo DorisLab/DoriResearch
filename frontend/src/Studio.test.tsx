@@ -36,7 +36,11 @@ it('queries the host before paging, remembers each category and keeps page when 
   await screen.findByText('第 1–20 项，共 25 项');
   await userEvent.click(screen.getByText('下一页'));
   await screen.findByText('第 21–25 项，共 25 项');
-  await userEvent.click(screen.getByRole('button', { name: '策略' }));
+  const studies = screen.getByRole('tab', { name: '研究' });
+  studies.focus();
+  await userEvent.keyboard('{ArrowRight}');
+  expect(screen.getByRole('tab', { name: '策略', selected: true })).toHaveFocus();
+  expect(screen.getByRole('tabpanel', { name: '策略' })).toBeInTheDocument();
   await screen.findByText('第 1–20 项，共 25 项');
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: '规则' } });
   await waitFor(() =>
@@ -44,7 +48,8 @@ it('queries the host before paging, remembers each category and keeps page when 
       expect.objectContaining({ kind: 'strategy', query: '规则', page: 1 }),
     ),
   );
-  await userEvent.click(screen.getByRole('button', { name: '研究' }));
+  await userEvent.click(studies);
+  expect(screen.getByRole('tabpanel', { name: '研究' })).toBeInTheDocument();
   await screen.findByText('第 21–25 项，共 25 项');
   view.rerender(<Studio host={host} publications={[item]} />);
   await waitFor(() =>

@@ -1,0 +1,24 @@
+.reading-text-button {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: var(--button-padding-block, 4px) var(--button-padding-inline, 8px);
+  line-height: var(--button-line-height, 1.5);
+  white-space: nowrap;
+  color: var(--muted);
+  border: 0;
+  border-radius: var(--radius-control, 8px);
+  background: transparent;
+}
+.reading-text-button svg {
+  width: 1em;
+  height: 1em;
+}
+.reading-text-button:not(:disabled):hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.reading-text-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

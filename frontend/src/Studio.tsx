@@ -1,4 +1,6 @@
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { ReadingPage, ReadingHeader } from '../ui/ReadingPage';
+import { ReadingTabPanel, ReadingTabs } from '../ui/ReadingTabs';
+import { useCallback, useId, useLayoutEffect, useRef } from 'react';
 import { ResearchIcon } from './components/ResearchIcon';
 import { StudyEntries, StrategyEntries } from './components/StudioEntries';
 import { StudioToolbar, StudioPagination } from './components/StudioToolbar';
@@ -8,6 +10,15 @@ import { usePublicationPage } from './usePublicationPage';
 import type { PublicationSummary } from './publicationContracts';
 import type { ResearchHost } from './types';
 const empty: PublicationSummary[] = [];
+const sections = (['study', 'strategy'] as const).map((id) => ({
+  id,
+  label: (
+    <>
+      <ResearchIcon kind={id} />
+      {id === 'study' ? '研究' : '策略'}
+    </>
+  ),
+}));
 export function Studio({
   host,
   publications = empty,
@@ -17,6 +28,7 @@ export function Studio({
 }) {
   const [state, setState, restored] = useStored('dorislab.research.studio.v2', initial, valid);
   const scroll = useRef<HTMLDivElement>(null);
+  const panelId = useId();
   const view = listView(state, publications);
   const { page, pending, error, retry } = usePublicationPage(
     host,
@@ -55,59 +67,56 @@ export function Studio({
           if (page) patch({ scroll: event.currentTarget.scrollTop });
         }}
       >
-        <div className="studio-content">
+        <ReadingPage className="studio-content">
           <StudioHeader
+            panelId={panelId}
             section={state.section}
             change={(section) => setState((current) => ({ ...current, section }))}
           />
-          <StudioToolbar
-            section={state.section}
-            view={view}
-            series={publications.filter((p) => p.reference.kind === 'series')}
-            change={(value) => patch({ ...value, page: 1, scroll: 0 })}
-          />
-          <StudioResults
-            section={state.section}
-            host={host}
-            publications={publications}
-            page={page}
-            pending={pending}
-            error={error}
-            retry={retry}
-            filtered={!!(view.query || view.series)}
-            change={(next) => patch({ page: next, scroll: 0 })}
-          />
-        </div>
+          <ReadingTabPanel id={panelId} value={state.section}>
+            <StudioToolbar
+              section={state.section}
+              view={view}
+              series={publications.filter((p) => p.reference.kind === 'series')}
+              change={(value) => patch({ ...value, page: 1, scroll: 0 })}
+            />
+            <StudioResults
+              section={state.section}
+              host={host}
+              publications={publications}
+              page={page}
+              pending={pending}
+              error={error}
+              retry={retry}
+              filtered={!!(view.query || view.series)}
+              change={(next) => patch({ page: next, scroll: 0 })}
+            />
+          </ReadingTabPanel>
+        </ReadingPage>
       </div>
     </div>
   );
 }
 
-function StudioHeader({ section, change }: { section: Section; change(section: Section): void }) {
+function StudioHeader({
+  panelId,
+  section,
+  change,
+}: {
+  panelId: string;
+  section: Section;
+  change(section: Section): void;
+}) {
   return (
-    <header className="studio-header">
-      <h1>
-        <ResearchIcon kind="research-room" />
-        我的研究室
-      </h1>
-      <nav className="studio-sections" aria-label="我的研究室板块">
-        {(
-          [
-            { id: 'study', label: '研究' },
-            { id: 'strategy', label: '策略' },
-          ] as const
-        ).map(({ id, label }) => (
-          <button
-            key={id}
-            aria-current={section === id ? 'page' : undefined}
-            onClick={() => change(id)}
-          >
-            <ResearchIcon kind={id} />
-            {label}
-          </button>
-        ))}
-      </nav>
-    </header>
+    <ReadingHeader title="我的研究室" icon={<ResearchIcon kind="research-room" />}>
+      <ReadingTabs
+        label="我的研究室板块"
+        panelId={panelId}
+        items={sections}
+        value={section}
+        onChange={change}
+      />
+    </ReadingHeader>
   );
 }
 

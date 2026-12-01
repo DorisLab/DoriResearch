@@ -18,6 +18,15 @@ body,
 .artifact-scroll {
   height: 100%;
 }
+.studio-scroll,
+.artifact-scroll {
+  scroll-padding-block-end: var(--reading-dock-clearance, 0px);
+}
+:is(.studio-scroll, .artifact-scroll)::after {
+  content: '';
+  display: block;
+  height: var(--reading-dock-clearance, 0px);
+}
 select,
 .sticky-toc,
 .chart-reference {

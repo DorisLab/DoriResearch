@@ -1,0 +1,117 @@
+.data-block {
+  min-width: 0;
+}
+.data-actions,
+.data-toolbar,
+.data-dialog header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.data-toolbar {
+  justify-content: space-between;
+}
+.data-actions {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+.data-trigger,
+.data-dialog .data-trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: var(--radius-control, 8px);
+  background: transparent;
+  color: var(--muted);
+  padding: 0;
+}
+.data-trigger svg {
+  width: 20px;
+  height: 20px;
+}
+.data-trigger:hover,
+.data-trigger[data-state='open'] {
+  background: var(--hover);
+  color: var(--text);
+}
+.data-menu {
+  z-index: 210;
+  padding: 4px;
+  min-width: 128px;
+  border: 1px solid var(--menu-border, var(--border));
+  border-radius: var(--radius-control, 8px);
+  background: var(--menu, var(--canvas, white));
+  color: var(--text);
+  box-shadow: var(--menu-shadow, 0 4px 14px #0002);
+  line-height: 1.5;
+}
+.data-menu [role='menuitem'] {
+  padding: 5px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  outline: none;
+}
+.data-menu [data-highlighted] {
+  background: var(--menu-hover, var(--hover));
+}
+.data-overlay {
+  position: fixed;
+  inset: 0;
+  background: #0005;
+  z-index: 202;
+}
+.data-dialog {
+  position: fixed;
+  z-index: 203;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(640px, calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 20px;
+  background: var(--canvas, white);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel, 12px);
+}
+.data-dialog header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+.data-dialog h2 {
+  margin: 0;
+  font-size: 1.1em;
+}
+.data-preview {
+  max-height: 62vh;
+  overflow: auto;
+}
+.data-preview table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.data-preview :is(th, td) {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.data-preview th {
+  position: sticky;
+  top: 0;
+  background: var(--canvas, white);
+}
+
+.data-context {
+  margin: 4px 0 12px;
+  color: var(--muted);
+}
+.data-pages {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: flex-end;
+  padding-top: 10px;
+}

@@ -10,18 +10,6 @@
   max-width: 100%;
   border-radius: 12px;
 }
-.report-page {
-  max-width: 1080px;
-  padding: 48px 48px 80px;
-  margin: auto;
-}
-.page-header {
-  margin-bottom: 24px;
-}
-.heading-row {
-  margin-top: 12px;
-  overflow-wrap: anywhere;
-}
 .lede {
   color: var(--muted);
   margin: 16px 0 0;
@@ -194,9 +182,4 @@
 .chart-switch button[aria-pressed='true'] {
   border-color: var(--accent);
   color: var(--accent);
-}
-@media (max-width: 850px) {
-  .report-page {
-    padding: 48px 24px 64px;
-  }
 }

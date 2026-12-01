@@ -1,6 +1,6 @@
 import type { EChartsCoreOption } from 'echarts/core';
 
-export function chartAppearance(compact: boolean): EChartsCoreOption {
+export function chartAppearance(compact: boolean) {
   const styles = getComputedStyle(document.documentElement);
   const read = (key: string, fallback: string) => styles.getPropertyValue(key).trim() || fallback;
   const text = read('--text', '#24282c');
@@ -58,5 +58,5 @@ export function chartAppearance(compact: boolean): EChartsCoreOption {
             dataBackground: { areaStyle: { color: muted } },
           },
         ],
-  };
+  } satisfies EChartsCoreOption;
 }

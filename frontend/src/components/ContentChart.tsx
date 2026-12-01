@@ -1,21 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import * as echarts from 'echarts';
-import { ChatCircleDots } from '@phosphor-icons/react';
 import { connectChartView, type ChartView } from './chartView';
 import { chartHeading } from './contentChartOption';
 import { chartReflow, loadChartContent } from './contentChartLifecycle';
-import { chartReference } from './chartReference';
+import { chartDataView } from './chartDataView';
+import { DataActions } from '../../ui/DataView';
+import { dataReference } from './chartReference';
 import type { Source } from './ContentBlock';
 
 function useContentChart({ spec: value, host, reference, ...source }: Source & { spec: unknown }) {
   const element = useRef<HTMLDivElement>(null);
-  const rows = useRef<Record<string, unknown>[]>([]);
+  const [ready, setReady] = useState(false);
   const view = useRef<ChartView>({ index: 0, zoom: [0, 100], hidden: [] });
   const [error, setError] = useState('');
   useEffect(() => {
     const target = element.current;
     if (!target) return;
     let current = true;
+    setReady(false);
     setError('');
     const chart = echarts.init(target, undefined, { renderer: 'svg' });
     let prepared: echarts.EChartsOption | undefined;
@@ -34,7 +36,6 @@ function useContentChart({ spec: value, host, reference, ...source }: Source & {
       const content = await loadChartContent({ spec: value, host, reference, value: source.value });
       if (!current) return;
       prepared = content.option;
-      rows.current = content.rows;
       appearance();
       connectChartView(
         chart,
@@ -42,6 +43,7 @@ function useContentChart({ spec: value, host, reference, ...source }: Source & {
         `${reference.id}:${reference.version}:${source.value}`,
         Math.max(1, content.rows.length),
       );
+      setReady(true);
     })().catch((reason: unknown) => {
       if (current) setError(String(reason));
     });
@@ -52,15 +54,15 @@ function useContentChart({ spec: value, host, reference, ...source }: Source & {
       chart.dispose();
       window.removeEventListener('research-appearance', appearance);
     };
-  }, [value, host, reference, source.value]);
-  return { element, rows, view, error };
+  }, [value, host, reference, source.value, source.title]);
+  return { element, error, ready, view };
 }
 
 export function ContentChart(props: Source & { spec: unknown }) {
-  const { element, rows, view, error } = useContentChart(props);
-  const { host, reference, title, value } = props;
-  const spec = (props.spec ?? {}) as { option?: echarts.EChartsOption };
+  const { element, error, ready, view } = useContentChart(props);
+  const spec = props.spec as { option?: echarts.EChartsOption };
   const heading = chartHeading(spec.option ?? (spec as echarts.EChartsOption));
+  const label = heading?.text || '研究图表';
   return (
     <div className="content-chart chart-block">
       {error && <p role="alert">图表未能显示：{error}</p>}
@@ -71,28 +73,29 @@ export function ContentChart(props: Source & { spec: unknown }) {
             {heading.subtext && <p>{heading.subtext}</p>}
           </div>
         )}
-        <button
-          className="chart-reference quiet"
-          onClick={() =>
-            host.reference(
-              chartReference(
-                { ...reference, title: heading?.text || title || '研究图表' },
-                value,
-                rows.current,
+        <DataActions
+          chart
+          disabled={!ready || !!error}
+          label={label}
+          read={() => chartDataView(element.current!)}
+          cite={(data) =>
+            props.host.reference(
+              dataReference(
+                { ...props.reference, title: heading?.text || props.title || '研究图表' },
+                'chart:' + (JSON.parse(props.value).src ?? props.locator ?? 'inline'),
+                data,
                 view.current,
               ),
             )
           }
-        >
-          <ChatCircleDots />
-          引用图表
-        </button>
+        />
       </div>
       <div
         ref={element}
         className="content-chart-canvas chart-canvas"
+        tabIndex={0}
         role="img"
-        aria-label={heading?.text || '交互研究图表'}
+        aria-label={label}
       />
     </div>
   );

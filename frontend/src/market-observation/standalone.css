@@ -1,0 +1,11 @@
+:root {
+  --font-ui: 'Dorislab Alibaba Sans', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  --line: var(--border);
+  color: var(--text);
+  background: var(--canvas);
+}
+body {
+  color: var(--text);
+  background: var(--canvas);
+  font-variant-numeric: tabular-nums;
+}

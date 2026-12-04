@@ -10,7 +10,7 @@ Dorislab 的 `data_catalog` 查询已安装行情的范围、字段和 Parquet �
 
 ### Python 与依赖
 
-0.5.0 的固定研究环境包含 pandas、NumPy、SciPy、PyArrow、DoriBT 与 Matplotlib。行情表格处理、统计检验和 Library 操作使用 `prepare_research` 返回的 `python`，普通终端中的基础 Python 只承诺标准库。工具的 `environment` 回执记录所用依赖版本和声明／锁文件身份。
+0.5.1 的固定研究环境包含 pandas、NumPy、SciPy、PyArrow、DoriBT 与 Matplotlib。行情表格处理、统计检验和 Library 操作使用 `prepare_research` 返回的 `python`，普通终端中的基础 Python 只承诺标准库。工具的 `environment` 回执记录所用依赖版本和声明／锁文件身份。
 
 临时尝试其他库可以使用独立环境。需要长期复跑的研究脚本随内容保存 `pyproject.toml`、`uv.lock`、运行说明和必要代码；在新的环境中按锁文件同步并复跑验证后交付。运行说明写明 Python 版本、入口、参数及行情文件如何通过 `data_catalog` 重新定位，不把机器上的绝对解释器路径当作可移植入口。环境回执用于记录本次运行，不能替代依赖锁。
 

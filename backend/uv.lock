@@ -223,14 +223,14 @@ wheels = [
 
 [[package]]
 name = "doribt"
-version = "0.6.2"
+version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f5/f8/5684a630b8b99517850083a3db7a8dc86833bf07d56aaee721b2de833b80/doribt-0.6.2.tar.gz", hash = "sha256:fd3a22dc4177ecadaf387685b50bf417da3a9498e72426aaa4ab4a3cc54cad25", size = 425571, upload-time = "2026-10-13T08:04:58.777Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/89/00/0865d6ac2f4222b0725b6b4cfaa5de7fa1d0cee309f370709ee45b6138b5/doribt-0.7.0.tar.gz", hash = "sha256:aa426e61106eba7154bb0f29acbd378316cb683a910e695000b008f780fd8e77", size = 462668, upload-time = "2026-12-04T12:47:59.211Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4c/9c/4db5b825bfe138208f4af369ca8f372ff42c455581fb429bac8c7a889e23/doribt-0.6.2-py3-none-any.whl", hash = "sha256:c1d6e8a304c6451a714eb451ee42978ba5f871f193fc0bb93eeadaf22b69075c", size = 133782, upload-time = "2026-10-13T08:04:57.285Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/cb/662d2c02686b9cde7fecb31d848afb6f2028b616831966ed8257027dbaa9/doribt-0.7.0-py3-none-any.whl", hash = "sha256:152cc3738df2c5ba048d0124fc62e42c5337468456880676c5110a0dbae7af0a", size = 137538, upload-time = "2026-12-04T12:47:58.025Z" },
 ]
 
 [package.optional-dependencies]
@@ -240,7 +240,7 @@ plot = [
 
 [[package]]
 name = "dorislab-research"
-version = "0.5.1"
+version = "0.5.2"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -266,7 +266,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = "==1.20.0" },
-    { name = "doribt", extras = ["plot"], specifier = "==0.6.2" },
+    { name = "doribt", extras = ["plot"], specifier = "==0.7.0" },
     { name = "numpy", specifier = "==2.5.3" },
     { name = "pandas", specifier = "==3.1.1" },
     { name = "pyarrow", specifier = "==24.0.0" },
@@ -296,11 +296,11 @@ wheels = [
 
 [[package]]
 name = "filelock"
-version = "4.2.1"
+version = "4.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/d5/98/771d8ca889f220d7d7e352addf500666368f0fd081c6080a83767580c6e4/filelock-4.2.1.tar.gz", hash = "sha256:c4c937ccac2a813cee448e662a56366cfb374c0f8702e75f295c412cc1c5d5a3", size = 650997, upload-time = "2026-10-17T16:48:14.435Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/6c/bf/a895b0b8e83d0a64d134f658e393e83998abfc22bbb8b58181ce55268706/filelock-4.3.0.tar.gz", hash = "sha256:143407310acf479e82d88068e3b9a6486f45fb410c0ed8729fe7359eaabeb6f1", size = 742199, upload-time = "2026-11-22T02:15:03.187Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/28/00/db89d339bc4ecdc8087fa7b8607ba22ffc27bf96286f340c9620bea428b3/filelock-4.2.1-py3-none-any.whl", hash = "sha256:7be2662e9e826b9bba28afc0f843a123280d799a2ea44bb5d35ccec67905ae44", size = 162455, upload-time = "2026-10-17T16:48:12.937Z" },
+    { url = "https://files.pythonhosted.org/packages/68/66/870b527908a06c7ec0e91239bd2c4d0bb22921efd4f915428b4e47d461a6/filelock-4.3.0-py3-none-any.whl", hash = "sha256:f933f39f7e01249a4a49b9abab30edc6d4b874624c3de5dd0b0d137aa8adb979", size = 244553, upload-time = "2026-11-22T02:15:01.667Z" },
 ]
 
 [[package]]

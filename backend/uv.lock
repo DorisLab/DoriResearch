@@ -223,14 +223,14 @@ wheels = [
 
 [[package]]
 name = "doribt"
-version = "0.7.0"
+version = "0.11.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "numpy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/89/00/0865d6ac2f4222b0725b6b4cfaa5de7fa1d0cee309f370709ee45b6138b5/doribt-0.7.0.tar.gz", hash = "sha256:aa426e61106eba7154bb0f29acbd378316cb683a910e695000b008f780fd8e77", size = 462668, upload-time = "2026-12-04T12:47:59.211Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d2/d6/8ee3cbb0ffa734e2b96185937a33fa6172c3f237a6f635737cdb6667fd3a/doribt-0.11.0.tar.gz", hash = "sha256:8516754e2728e12e182f4b032644d58fe53fb7b044f30783fc160fb4d580c0c1", size = 621115, upload-time = "2026-12-26T22:24:37.204Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ae/cb/662d2c02686b9cde7fecb31d848afb6f2028b616831966ed8257027dbaa9/doribt-0.7.0-py3-none-any.whl", hash = "sha256:152cc3738df2c5ba048d0124fc62e42c5337468456880676c5110a0dbae7af0a", size = 137538, upload-time = "2026-12-04T12:47:58.025Z" },
+    { url = "https://files.pythonhosted.org/packages/a1/2c/529cdd40b2521f2d487152bcf0d7b87433ad187f0ff6293e7ff95ce26741/doribt-0.11.0-py3-none-any.whl", hash = "sha256:cf80ca9d62674dad6c75ac4fb5f0970ea163d1c657ef177a2018942d9a52acd8", size = 205831, upload-time = "2026-12-26T22:24:35.713Z" },
 ]
 
 [package.optional-dependencies]
@@ -240,7 +240,7 @@ plot = [
 
 [[package]]
 name = "dorislab-research"
-version = "0.5.3"
+version = "0.5.4"
 source = { editable = "." }
 dependencies = [
     { name = "alembic" },
@@ -266,7 +266,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "alembic", specifier = "==1.20.0" },
-    { name = "doribt", extras = ["plot"], specifier = "==0.7.0" },
+    { name = "doribt", extras = ["plot"], specifier = "==0.11.0" },
     { name = "numpy", specifier = "==2.5.3" },
     { name = "pandas", specifier = "==3.1.1" },
     { name = "pyarrow", specifier = "==24.0.0" },
